@@ -1,0 +1,14 @@
+# Private configuration
+.env
+.env.*
+!.env.example
+
+# VS Code settings
+.vscode/
+
+# Dependencies
+node_modules/
+
+# System files
+.DS_Store
+Thumbs.db

@@ -1,0 +1,92 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Favorites | Adora Jewels</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <style>
+        .favorites-page {
+            max-width: 1100px;
+            width: 90%;
+            margin: 40px auto;
+            min-height: 50vh;
+        }
+
+        .favorites-heading {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .favorites-heading h1 {
+            font-family: 'Playfair Display', serif;
+            color: #30221D;
+        }
+
+        .favorites-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 25px;
+        }
+
+        .empty-favorites {
+            text-align: center;
+            padding: 50px 15px;
+            color: #88766B;
+        }
+
+        .back-button {
+            display: inline-flex;
+            background: #F5EFE7;
+            border: 1px solid #C6A46A;
+            color: #30221D;
+            padding: 8px 14px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header class="main-header">
+
+        <button class="back-button" onclick="history.back()" type="button">
+            ← Back
+        </button>
+
+        <a href="index.html" class="logo">
+            ADORA <span>JEWELS</span>
+        </a>
+
+        <nav class="main-nav">
+            <a href="index.html">Home</a>
+            <a href="index.html#shop">Shop</a>
+            <a href="index.html#about">About</a>
+            <a href="index.html#contact">Contact</a>
+        </nav>
+
+    </header>
+
+    <main class="favorites-page">
+
+        <div class="favorites-heading">
+            <p>YOUR COLLECTION</p>
+            <h1>My Favorites</h1>
+        </div>
+
+        <div id="favoritesContainer">
+            <div class="empty-favorites">
+                <p>Your favorites will appear here.</p>
+                <a href="index.html#shop">Explore Collections</a>
+            </div>
+        </div>
+
+    </main>
+
+</body>
+</html>

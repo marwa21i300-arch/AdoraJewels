@@ -1,0 +1,295 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Adora Jewels</title>
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<div class="admin-dashboard">
+
+    <!-- SIDEBAR -->
+
+    <aside class="admin-sidebar">
+        <h2>Adora Jewels</h2>
+        <p>Admin Panel</p>
+
+        <nav>
+            <button data-section="overview">Overview</button>
+            <button data-section="products">Products</button>
+            <button data-section="categories">Categories</button>
+            <button data-section="orders">Orders</button>
+            <button data-section="coupons">Coupons</button>
+            <button data-section="delivery">Delivery Settings</button>
+            <button data-section="reviews">Customer Reviews</button>
+        </nav>
+
+        <button id="logoutButton">Logout</button>
+    </aside>
+
+
+    <!-- MAIN DASHBOARD -->
+
+    <main class="admin-main">
+
+        <header class="admin-header">
+            <h1>Welcome to your dashboard</h1>
+            <p>Manage your Adora Jewels store in one place.</p>
+        </header>
+
+
+        <!-- OVERVIEW -->
+
+        <section id="overview" class="admin-section">
+            <h2>Overview</h2>
+            <p>Welcome to your store management panel.</p>
+        </section>
+
+
+        <!-- PRODUCTS -->
+
+        <section id="products" class="admin-section" hidden>
+
+            <h2>Manage Products</h2>
+            <p>Add and manage products in your online store.</p>
+
+            <form id="productForm">
+
+                <input type="hidden" id="productId">
+
+                <label for="productName">Product Name</label>
+                <input
+                    type="text"
+                    id="productName"
+                    required
+                    placeholder="Enter product name"
+                >
+
+                <label for="productCategory">Category</label>
+                <select id="productCategory" required>
+                    <option value="">Loading categories...</option>
+                </select>
+
+                <label for="productSubcategory">Subcategory</label>
+                <select id="productSubcategory">
+                    <option value="">Select subcategory</option>
+                </select>
+
+                <label for="productDescription">Description</label>
+                <textarea
+                    id="productDescription"
+                    rows="4"
+                    placeholder="Describe your product"
+                ></textarea>
+
+                <label for="productPrice">Price (₹)</label>
+                <input
+                    type="number"
+                    id="productPrice"
+                    min="0"
+                    step="0.01"
+                    required
+                >
+
+                <label for="productStock">Stock Quantity</label>
+                <input
+                    type="number"
+                    id="productStock"
+                    min="0"
+                    step="1"
+                    required
+                >
+
+                <label for="productImage">Product Photo</label>
+                <input
+                    type="file"
+                    id="productImage"
+                    accept="image/jpeg,image/png,image/webp"
+                >
+
+                <p id="imageHelp">
+                    Choose a photo from your computer.
+                </p>
+
+                <img
+                    id="imagePreview"
+                    alt="Product preview"
+                    hidden
+                    style="max-width:180px; border-radius:10px; margin-top:10px;"
+                >
+
+                <label>
+                    <input type="checkbox" id="productActive" checked>
+                    Show this product in the store
+                </label>
+
+                <button type="submit" id="saveProductButton">
+                    Add Product
+                </button>
+
+                <button type="button" id="cancelEditButton" hidden>
+                    Cancel Edit
+                </button>
+
+                <p id="productMessage"></p>
+
+            </form>
+
+            <hr>
+
+            <h3>Your Products</h3>
+
+            <div id="productList">
+                Loading products...
+            </div>
+
+        </section>
+
+
+        <!-- CATEGORY MANAGEMENT -->
+
+        <section id="categories" class="admin-section" hidden>
+
+            <h2>Manage Categories</h2>
+
+            <p>
+                Add, edit and manage your store categories
+                and subcategories.
+            </p>
+
+            <!-- ADD MAIN CATEGORY -->
+
+            <div class="category-management-box">
+
+                <h3>Add Main Category</h3>
+
+                <form id="mainCategoryForm">
+
+                    <label for="mainCategoryName">
+                        Category Name
+                    </label>
+
+                    <input
+                        type="text"
+                        id="mainCategoryName"
+                        placeholder="Example: Jewellery"
+                        required
+                    >
+
+                    <button type="submit" id="addMainCategoryButton">
+                        Add Category
+                    </button>
+
+                    <p id="mainCategoryMessage"></p>
+
+                </form>
+
+            </div>
+
+
+            <hr>
+
+
+            <!-- ADD SUBCATEGORY -->
+
+            <div class="category-management-box">
+
+                <h3>Add Subcategory</h3>
+
+                <form id="subcategoryForm">
+
+                    <label for="subcategoryParent">
+                        Select Main Category
+                    </label>
+
+                    <select id="subcategoryParent" required>
+                        <option value="">Select a category</option>
+                    </select>
+
+                    <label for="subcategoryName">
+                        Subcategory Name
+                    </label>
+
+                    <input
+                        type="text"
+                        id="subcategoryName"
+                        placeholder="Example: Nail Henna"
+                        required
+                    >
+
+                    <button type="submit" id="addSubcategoryButton">
+                        Add Subcategory
+                    </button>
+
+                    <p id="subcategoryMessage"></p>
+
+                </form>
+
+            </div>
+
+
+            <hr>
+
+
+            <!-- EXISTING CATEGORIES -->
+
+            <div class="category-management-box">
+
+                <h3>Your Categories</h3>
+
+                <div id="categoryList">
+                    Loading categories...
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- ORDERS -->
+
+        <section id="orders" class="admin-section" hidden>
+            <h2>Manage Orders</h2>
+            <p>View and update customer orders.</p>
+        </section>
+
+
+        <!-- COUPONS -->
+
+        <section id="coupons" class="admin-section" hidden>
+            <h2>Manage Coupons</h2>
+            <p>Create and manage discount codes.</p>
+        </section>
+
+
+        <!-- DELIVERY -->
+
+        <section id="delivery" class="admin-section" hidden>
+            <h2>Delivery Settings</h2>
+            <p>Manage PIN codes and delivery charges.</p>
+        </section>
+
+
+        <!-- REVIEWS -->
+
+        <section id="reviews" class="admin-section" hidden>
+            <h2>Customer Reviews</h2>
+            <p>Manage genuine customer reviews.</p>
+        </section>
+
+    </main>
+
+</div>
+
+
+<!-- SCRIPTS -->
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../supabase.js"></script>
+<script src="dashboard.js"></script>
+
+</body>
+</html>

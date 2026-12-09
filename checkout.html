@@ -1,0 +1,158 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Checkout | Adora Jewels</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="announcement-bar">
+        Little things, lovely moments ✨
+    </div>
+
+    <header class="checkout-header">
+        <button class="back-button" onclick="history.back()" type="button">
+    ← Back
+</button>
+        <a href="index.html" class="logo">
+            ADORA JEWELS
+        </a>
+
+        <a href="index.html#shop" class="back-to-shop">
+            ← Continue Shopping
+        </a>
+    </header>
+
+    <main class="checkout-page">
+
+        <div class="checkout-heading">
+            <p class="eyebrow">ALMOST YOURS</p>
+            <h1>Checkout</h1>
+            <p>Just a few details before your order is placed.</p>
+        </div>
+
+        <div class="checkout-layout">
+
+            <section class="checkout-form-section">
+
+                <h2>Delivery Details</h2>
+
+                <form id="checkoutForm">
+
+                    <label for="customerName">Full Name</label>
+                    <input
+                        type="text"
+                        id="customerName"
+                        placeholder="Enter your full name"
+                        autocomplete="name"
+                        required
+                    >
+
+                    <label for="customerPhone">Mobile Number</label>
+                    <input
+                        type="tel"
+                        id="customerPhone"
+                        placeholder="Enter your 10-digit mobile number"
+                        maxlength="10"
+                        autocomplete="tel"
+                        required
+                    >
+
+                    <label for="customerAddress">Full Address</label>
+                    <textarea
+                        id="customerAddress"
+                        placeholder="House number, street, area"
+                        autocomplete="street-address"
+                        required
+                    ></textarea>
+
+                    <label for="customerCity">City</label>
+                    <input
+                        type="text"
+                        id="customerCity"
+                        placeholder="Enter your city"
+                        autocomplete="address-level2"
+                        required
+                    >
+
+                    <label for="customerPincode">PIN Code</label>
+                    <input
+                        type="text"
+                        id="customerPincode"
+                        placeholder="Enter your 6-digit PIN code"
+                        maxlength="6"
+                        inputmode="numeric"
+                        autocomplete="postal-code"
+                        required
+                    >
+
+                    <button type="submit" class="checkout-submit">
+                        PREPARE MY ORDER
+                    </button>
+
+                    <p id="checkoutStatus" class="checkout-status" aria-live="polite"></p>
+
+                </form>
+
+            </section>
+
+            <section class="order-summary-section">
+
+                <h2>Your Order</h2>
+
+                <div id="checkoutItems">
+                    Your selected products will appear here.
+                </div>
+
+                <div class="checkout-totals">
+
+                    <p>
+                        Subtotal
+                        <span id="checkoutSubtotal">₹0</span>
+                    </p>
+
+                    <p>
+                        Coupon Discount
+                        <span id="couponDiscount">₹0</span>
+                    </p>
+
+                    <p>
+                        Delivery Fee
+                        <span id="deliveryFee">To be confirmed</span>
+                    </p>
+
+                    <hr>
+
+                    <h3>
+                        Total before delivery
+                        <span id="checkoutTotal">₹0</span>
+                    </h3>
+
+                </div>
+
+                <p class="checkout-note">
+                    Delivery charges and any applicable coupon discount
+                    will be confirmed before your order is finalised.
+                </p>
+
+                <p class="checkout-note">
+                    No online payment is collected on this page.
+                    Payment instructions will be provided after order confirmation.
+                </p>
+
+            </section>
+
+        </div>
+
+    </main>
+
+    <script src="script.js"></script>
+
+</body>
+</html>
