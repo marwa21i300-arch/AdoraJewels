@@ -102,23 +102,98 @@ async function loadProduct() {
 // DISPLAY PRODUCT
 // ==========================================
 
+
+
 function displayProduct(product) {
     const isAvailable = product.stock > 0;
+
+    const price = Number(product.price || 0);
+    const mrp = Number(product.mrp ?? product.price ?? 0);
+
+    const discount = mrp > price && mrp > 0
+        ? Math.round(((mrp - price) / mrp) * 100)
+        : 0;
+
+    // GET ALL PRODUCT IMAGES
+    const productImages = Array.isArray(product.image_urls)
+        ? product.image_urls.filter(
+            image => typeof image === "string" && image.trim()
+        )
+        : [];
+
+    // FALL BACK TO THE OLD SINGLE IMAGE FIELD
+    if (productImages.length === 0 && product.image_url) {
+        productImages.push(product.image_url);
+    }
+
+    const mainImage = productImages[0] || "";
+
+    const priceHTML = `
+        <div class="product-detail-pricing">
+            <h2 class="product-detail-price">
+                ${formatPrice(price)}
+            </h2>
+
+            ${
+                mrp > price
+                    ? `
+                        <del class="product-mrp">
+                            ${formatPrice(mrp)}
+                        </del>
+
+                        <span class="product-discount">
+                            ${discount}% OFF
+                        </span>
+                    `
+                    : ""
+            }
+        </div>
+    `;
 
     productDetails.innerHTML = `
         <div class="product-detail-layout">
 
-            <div class="product-detail-image">
+            <div class="product-detail-gallery">
+
+                <div class="product-detail-image">
+                    ${
+                        mainImage
+                            ? `<img
+                                id="mainProductImage"
+                                src="${escapeHTML(mainImage)}"
+                                alt="${escapeHTML(product.name)}"
+                            >`
+                            : `<div class="no-product-image">
+                                Image coming soon
+                            </div>`
+                    }
+                </div>
+
                 ${
-                    product.image_url
-                        ? `<img
-                            src="${escapeHTML(product.image_url)}"
-                            alt="${escapeHTML(product.name)}"
-                        >`
-                        : `<div class="no-product-image">
-                            Image coming soon
-                        </div>`
+                    productImages.length > 1
+                        ? `
+                            <div class="product-image-thumbnails">
+                                ${productImages.map((image, index) => `
+                                    <button
+                                        type="button"
+                                        class="product-thumbnail ${
+                                            index === 0 ? "active" : ""
+                                        }"
+                                        data-gallery-image="${index}"
+                                        aria-label="View product image ${index + 1}"
+                                        aria-pressed="${index === 0}"
+                                    >
+                                        <img
+                                            src="${escapeHTML(image)}"
+                                            alt="${escapeHTML(product.name)} image ${index + 1}"
+                                        >
+                                    </button>
+                                `).join("")}
+                            </div>
+                        `
+                        : ""
                 }
+
             </div>
 
             <div class="product-detail-info">
@@ -129,17 +204,17 @@ function displayProduct(product) {
 
                 <h1>${escapeHTML(product.name)}</h1>
 
-                <h2 class="product-detail-price">
-                    ${formatPrice(product.price)}
-                </h2>
+                ${priceHTML}
 
                 <p class="product-stock ${
                     isAvailable ? "in-stock" : "out-of-stock"
                 }">
                     ${
-                        isAvailable
-                            ? `In Stock (${product.stock} available)`
-                            : "Currently Out of Stock"
+                        product.stock === 0
+                            ? "Out of Stock"
+                            : product.stock <= 3
+                                ? `Only ${product.stock} left`
+                                : "In Stock"
                     }
                 </p>
 
@@ -187,12 +262,97 @@ function displayProduct(product) {
         </div>
     `;
 
+    // ======================================
+// PRODUCT IMAGE GALLERY
+// ======================================
+
+const mainImageElement =
+    document.getElementById("mainProductImage");
+
+const thumbnailButtons = document.querySelectorAll(
+    "[data-gallery-image]"
+);
+
+const galleryContainer = document.querySelector(
+    ".product-detail-image"
+);
+
+let currentImageIndex = 0;
+
+function showGalleryImage(index) {
+    if (!productImages[index] || !mainImageElement) return;
+
+    currentImageIndex = index;
+
+    mainImageElement.src = productImages[index];
+
+    thumbnailButtons.forEach((thumbnail, thumbnailIndex) => {
+        const isSelected = thumbnailIndex === index;
+
+        thumbnail.classList.toggle("active", isSelected);
+
+        thumbnail.setAttribute(
+            "aria-pressed",
+            String(isSelected)
+        );
+    });
+}
+
+// THUMBNAIL CLICK
+
+thumbnailButtons.forEach(button => {
+    button.addEventListener("click", function () {
+        const index = Number(button.dataset.galleryImage);
+        showGalleryImage(index);
+    });
+});
+
+// MOBILE SWIPE
+
+if (galleryContainer && productImages.length > 1) {
+    let touchStartX = 0;
+
+    galleryContainer.addEventListener("touchstart", event => {
+        touchStartX = event.changedTouches[0].screenX;
+    }, { passive: true });
+
+    galleryContainer.addEventListener("touchend", event => {
+        const touchEndX = event.changedTouches[0].screenX;
+        const difference = touchEndX - touchStartX;
+
+        if (Math.abs(difference) < 40) return;
+
+        if (difference < 0) {
+            // Swipe left: next image
+            const nextIndex =
+                (currentImageIndex + 1) % productImages.length;
+
+            showGalleryImage(nextIndex);
+        } else {
+            // Swipe right: previous image
+            const previousIndex =
+                (currentImageIndex - 1 + productImages.length)
+                % productImages.length;
+
+            showGalleryImage(previousIndex);
+        }
+    }, { passive: true });
+}
+
+    // QUANTITY CONTROLS
     selectedQuantity = 1;
 
-    const quantityDisplay = document.getElementById("productQuantity");
-    const decreaseButton = document.getElementById("decreaseQuantity");
-    const increaseButton = document.getElementById("increaseQuantity");
-    const addButton = document.getElementById("addToBagButton");
+    const quantityDisplay =
+        document.getElementById("productQuantity");
+
+    const decreaseButton =
+        document.getElementById("decreaseQuantity");
+
+    const increaseButton =
+        document.getElementById("increaseQuantity");
+
+    const addButton =
+        document.getElementById("addToBagButton");
 
     decreaseButton.addEventListener("click", () => {
         if (selectedQuantity > 1) {
@@ -255,7 +415,14 @@ function addToCart(product, quantity) {
 // RELATED PRODUCTS
 // ==========================================
 
+
+// ==========================================
+// RELATED PRODUCTS
+// ==========================================
+
 async function loadRelatedProducts(product) {
+    if (!relatedProducts) return;
+
     const { data, error } = await supabaseClient
         .from("products")
         .select("*")
@@ -267,53 +434,96 @@ async function loadRelatedProducts(product) {
         return;
     }
 
-    let suggestions = data.filter(item =>
-        String(item.id) !== String(product.id) &&
-        item.category === product.category
-    );
+    function getProductThemes(item) {
+        const text = [
+            item.name,
+            item.subcategory,
+            item.description
+        ].join(" ").toLowerCase();
 
-    if (suggestions.length < 4) {
-        const otherProducts = data.filter(item =>
-            String(item.id) !== String(product.id) &&
-            !suggestions.some(suggestion =>
-                String(suggestion.id) === String(item.id)
-            )
-        );
+        const themes = [
+            "heart", "pearl", "butterfly", "flower",
+            "floral", "bow", "star", "moon",
+            "evil eye", "teddy"
+        ];
 
-        suggestions = [...suggestions, ...otherProducts];
+        return themes.filter(theme => text.includes(theme));
     }
 
-    suggestions = suggestions.slice(0, 4);
+    const currentThemes = getProductThemes(product);
+
+    const currentCategory =
+        String(product.category || "").trim().toLowerCase();
+
+    const currentSubcategory =
+        String(product.subcategory || "").trim().toLowerCase();
+
+    let suggestions = data
+        .filter(item =>
+            String(item.id) !== String(product.id) &&
+            String(item.category || "").trim().toLowerCase() === currentCategory
+        )
+        .map(item => {
+            const itemThemes = getProductThemes(item);
+
+            const matchingThemes = itemThemes.filter(theme =>
+                currentThemes.includes(theme)
+            ).length;
+
+            const sameSubcategory =
+                currentSubcategory &&
+                String(item.subcategory || "").trim().toLowerCase() ===
+                currentSubcategory;
+
+            return {
+                ...item,
+                recommendationScore:
+                    matchingThemes * 100 + (sameSubcategory ? 40 : 0)
+            };
+        });
+
+    suggestions.sort((a, b) =>
+        b.recommendationScore - a.recommendationScore
+    );
+
+    suggestions = suggestions.slice(0, 6);
 
     if (suggestions.length === 0) {
         relatedProducts.innerHTML =
-            "<p>More products coming soon!</p>";
+            "<p>More similar products coming soon!</p>";
         return;
     }
 
-    relatedProducts.innerHTML = suggestions.map(item => `
-        <div class="product-card"
-             onclick="window.location.href='product.html?id=${encodeURIComponent(item.id)}'">
+    relatedProducts.classList.add("related-products-grid");
 
-            <div class="product-image-placeholder">
+    relatedProducts.innerHTML = suggestions.map(item => `
+        <a
+            href="product.html?id=${encodeURIComponent(item.id)}"
+            class="related-product-card"
+            aria-label="View ${escapeHTML(item.name)}"
+        >
+            <div class="related-product-image">
                 ${
                     item.image_url
                         ? `<img
                             src="${escapeHTML(item.image_url)}"
                             alt="${escapeHTML(item.name)}"
+                            loading="lazy"
                         >`
-                        : "Image coming soon"
+                        : `<div class="no-product-image">No image</div>`
                 }
             </div>
 
-            <div class="product-details">
+            <div class="related-product-info">
                 <h3>${escapeHTML(item.name)}</h3>
-                <p class="product-price">${formatPrice(item.price)}</p>
+                <span class="related-product-price">
+                    ${formatPrice(item.price)}
+                </span>
             </div>
-
-        </div>
+        </a>
     `).join("");
 }
+
 
 // ==========================================
 // INITIALISE

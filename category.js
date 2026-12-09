@@ -147,9 +147,14 @@ function renderCategoryBanner() {
 // ==========================================
 
 function matchesSelectedCategory(product) {
+    const selected = normalizeCategory(selectedCategory);
+
+    const mainCategory = normalizeCategory(product.category);
+    const subCategory = normalizeCategory(product.subcategory);
+
     return (
-        normalizeCategory(product.category) ===
-        normalizeCategory(selectedCategory)
+        mainCategory === selected ||
+        subCategory === selected
     );
 }
 
@@ -181,7 +186,7 @@ async function loadCategoryProducts() {
     try {
         const { data, error } = await supabaseClient
             .from("products")
-            .select("id, name, category, description, price, image_url, stock")
+            .select("id, name, category, subcategory, description, price, mrp, image_url, stock")
             .eq("is_active", true)
             .order("created_at", { ascending: false });
 
@@ -250,6 +255,7 @@ function getFilteredCategoryProducts() {
 // RENDER PRODUCTS
 // ==========================================
 
+
 function renderCategoryProducts() {
     const filtered = getFilteredCategoryProducts();
 
@@ -268,11 +274,35 @@ function renderCategoryProducts() {
         card.setAttribute("tabindex", "0");
         card.setAttribute("aria-label", `View ${product.name}`);
 
+        const price = Number(product.price || 0);
+        const mrp = Number(product.mrp ?? product.price ?? 0);
+
+        const discount = mrp > price && mrp > 0
+            ? Math.round(((mrp - price) / mrp) * 100)
+            : 0;
+
         const imageHTML = product.image_url
             ? `<img src="${escapeCategoryHTML(product.image_url)}"
                    alt="${escapeCategoryHTML(product.name)}"
                    loading="lazy">`
             : `<div class="no-product-image">Image coming soon</div>`;
+
+        const pricingHTML = `
+            <div class="product-pricing">
+                <span class="product-price">
+                    ${categoryFormatPrice(price)}
+                </span>
+
+                ${mrp > price ? `
+                    <span class="product-mrp">
+                        ${categoryFormatPrice(mrp)}
+                    </span>
+                    <span class="product-discount">
+                        ${discount}% OFF
+                    </span>
+                ` : ""}
+            </div>
+        `;
 
         card.innerHTML = `
             <div class="product-image-placeholder">
@@ -288,9 +318,7 @@ function renderCategoryProducts() {
 
                 <p>${escapeCategoryHTML(product.description)}</p>
 
-                <span class="product-price">
-                    ${categoryFormatPrice(product.price)}
-                </span>
+                ${pricingHTML}
 
                 <span class="product-stock-label">
                     ${product.stock > 0 ? "In Stock" : "Out of Stock"}
@@ -305,6 +333,7 @@ function renderCategoryProducts() {
         categoryProductGrid.appendChild(card);
     });
 }
+
 
 // ==========================================
 // OPEN PRODUCT PAGE

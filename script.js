@@ -68,6 +68,10 @@ function getSubtotal() {
 // FAVORITES SYSTEM
 // ==========================================
 
+// ==========================================
+// FAVORITES SYSTEM
+// ==========================================
+
 function saveFavorites() {
     localStorage.setItem("adoraFavorites", JSON.stringify(favorites));
 }
@@ -96,6 +100,111 @@ function toggleFavorite(productId) {
     saveFavorites();
     updateFavoritesCount();
     renderProducts();
+
+    if (document.getElementById("favoritesContainer")) {
+        renderFavoritesPage();
+    }
+}
+
+function renderFavoritesPage() {
+    const container = document.getElementById("favoritesContainer");
+
+    if (!container) return;
+
+    const favoriteProducts = products.filter(product =>
+        favorites.includes(String(product.id))
+    );
+
+    container.innerHTML = "";
+
+    if (favoriteProducts.length === 0) {
+        container.innerHTML = `
+            <div class="empty-favorites">
+                <h3>No favorites yet</h3>
+                <p>Products you save will appear here.</p>
+                <a href="index.html#shop">Explore Collections</a>
+            </div>
+        `;
+        return;
+    }
+
+    const grid = document.createElement("div");
+    grid.className = "favorites-grid";
+
+    favoriteProducts.forEach(product => {
+        const card = document.createElement("div");
+        card.className = "product-card";
+
+        card.innerHTML = `
+            <div class="product-image-placeholder">
+
+                <img
+                    src="${escapeHTML(product.image_url || "")}"
+                    alt="${escapeHTML(product.name)}"
+                    loading="lazy"
+                >
+
+                <button
+                    class="favorite-toggle is-favorite"
+                    type="button"
+                    data-product-id="${product.id}"
+                    aria-label="Remove from favorites">
+                    ♥
+                </button>
+
+            </div>
+
+            <div class="product-details">
+
+                <span class="product-category">
+                    ${escapeHTML(product.subcategory || product.category)}
+                </span>
+
+                <h3>${escapeHTML(product.name)}</h3>
+
+                <p>${escapeHTML(product.description)}</p>
+
+                <span class="product-price">
+                    ${formatPrice(product.price)}
+                </span>
+
+                <button
+                    class="view-favorite-product"
+                    type="button"
+                    data-product-id="${product.id}">
+                    View Product →
+                </button>
+
+            </div>
+        `;
+
+        grid.appendChild(card);
+    });
+
+    container.appendChild(grid);
+}
+
+// FAVORITES PAGE BUTTON EVENTS
+
+const favoritesContainer = document.getElementById("favoritesContainer");
+
+if (favoritesContainer) {
+    favoritesContainer.addEventListener("click", event => {
+
+        const favoriteButton = event.target.closest(".favorite-toggle");
+
+        if (favoriteButton) {
+            toggleFavorite(favoriteButton.dataset.productId);
+            return;
+        }
+
+        const viewButton = event.target.closest(".view-favorite-product");
+
+        if (viewButton) {
+            window.location.href =
+                `product.html?id=${encodeURIComponent(viewButton.dataset.productId)}`;
+        }
+    });
 }
 
 // ==========================================
@@ -162,10 +271,14 @@ async function loadCategories() {
 // ==========================================
 
 async function loadProducts() {
-    if (!productGrid || typeof supabaseClient === "undefined") return;
+    if (
+    (!productGrid && !document.getElementById("favoritesContainer")) ||
+    typeof supabaseClient === "undefined"
+) return;
 
+if (productGrid) {
     productGrid.innerHTML = "<p>Loading products...</p>";
-
+}
     try {
         const { data, error } = await supabaseClient
             .from("products")
@@ -204,16 +317,25 @@ async function loadProducts() {
         renderProducts();
         renderCart();
         updateFavoritesCount();
+        renderFavoritesPage();
 
     } catch (error) {
         console.error("Could not load products:", error.message);
 
-        productGrid.innerHTML = `
-            <p class="empty-products">
-                We couldn't load products right now. Please refresh the page.
-            </p>
-        `;
-    }
+if (productGrid) {
+    productGrid.innerHTML = `
+        <p class="empty-products">
+            We couldn't load products right now. Please refresh the page.
+        </p>
+    `;
+}
+
+const favoritesContainer = document.getElementById("favoritesContainer");
+
+if (favoritesContainer) {
+    favoritesContainer.innerHTML =
+        "<p>Could not load favorites. Please refresh the page.</p>";
+}    }
 }
 
 // ==========================================
@@ -559,6 +681,7 @@ if (searchButton) {
 // DISPLAY PRODUCTS
 // ==========================================
 
+
 function renderProducts(category = selectedCategory) {
     if (!productGrid) return;
 
@@ -600,6 +723,47 @@ function renderProducts(category = selectedCategory) {
         );
 
         const saved = isFavorite(product.id);
+
+        const price = Number(product.price || 0);
+        const mrp = Number(product.mrp ?? product.price ?? 0);
+
+        const discount = mrp > price && mrp > 0
+            ? Math.round(((mrp - price) / mrp) * 100)
+            : 0;
+
+        let priceHTML = `
+            <span class="product-price">
+                ${formatPrice(price)}
+            </span>
+        `;
+
+        if (mrp > price) {
+            priceHTML = `
+                <div class="product-pricing">
+                    <span class="product-price">
+                        ${formatPrice(price)}
+                    </span>
+
+                    <del class="product-mrp">
+                        ${formatPrice(mrp)}
+                    </del>
+
+                    <span class="product-discount">
+                        ${discount}% OFF
+                    </span>
+                </div>
+            `;
+        }
+
+        let stockMessage = "";
+
+        if (product.stock === 0) {
+            stockMessage = "Out of Stock";
+        } else if (product.stock <= 3) {
+            stockMessage = `Only ${product.stock} left`;
+        } else {
+            stockMessage = "In Stock";
+        }
 
         const imageHTML = product.image_url
             ? `<img src="${escapeHTML(product.image_url)}"
@@ -661,9 +825,11 @@ function renderProducts(category = selectedCategory) {
 
                 <p>${escapeHTML(product.description)}</p>
 
-                <span class="product-price">
-                    ${formatPrice(product.price)}
-                </span>
+                ${priceHTML}
+
+                <p class="stock-message ${product.stock === 0 ? "out-of-stock" : ""}">
+                    ${stockMessage}
+                </p>
 
                 ${buttonHTML}
             </div>
@@ -845,17 +1011,40 @@ function renderCart() {
     cartItems.innerHTML = "";
 
     if (cart.length === 0) {
-        cartItems.innerHTML = "<p>Your shopping bag is currently empty.</p>";
+        cartItems.innerHTML =
+            "<p>Your shopping bag is currently empty.</p>";
     }
 
     cart.forEach(item => {
         const row = document.createElement("div");
         row.className = "cart-item";
 
+        const stock = Number(item.stock || 0);
+
+        let stockMessage = "";
+
+        if (stock === 0) {
+            stockMessage = "Out of Stock";
+        } else if (stock <= 3) {
+            stockMessage = `Only ${stock} left`;
+        } else {
+            stockMessage = "In Stock";
+        }
+
+        const exceedsStock = item.quantity > stock;
+
         row.innerHTML = `
             <div>
                 <strong>${escapeHTML(item.name)}</strong>
                 <p>${formatPrice(item.price)} × ${item.quantity}</p>
+
+                ${
+                    exceedsStock
+                        ? `<p class="out-of-stock">
+                            Only ${stock} available in stock. Please reduce your quantity.
+                        </p>`
+                        : ""
+}
             </div>
 
             <div class="cart-actions">
@@ -865,7 +1054,8 @@ function renderCart() {
                 <span>${item.quantity}</span>
 
                 <button type="button" data-action="increase"
-                    data-id="${item.id}">+</button>
+                    data-id="${item.id}"
+                    ${item.quantity >= stock ? "disabled" : ""}>+</button>
 
                 <button type="button" data-action="remove"
                     data-id="${item.id}">Remove</button>
@@ -877,7 +1067,6 @@ function renderCart() {
 
     cartSubtotal.textContent = formatPrice(getSubtotal());
 }
-
 // ==========================================
 // CART ITEM BUTTONS
 // ==========================================
@@ -948,7 +1137,7 @@ const checkoutSubtotal = document.getElementById("checkoutSubtotal");
 const checkoutTotal = document.getElementById("checkoutTotal");
 const checkoutForm = document.getElementById("checkoutForm");
 
-function renderCheckout() {
+async function renderCheckout() {
     if (!checkoutItems) return;
 
     checkoutItems.innerHTML = "";
@@ -967,6 +1156,48 @@ function renderCheckout() {
         if (checkoutForm) {
             checkoutForm.querySelectorAll("input, textarea, button")
                 .forEach(element => element.disabled = true);
+        }
+
+        return;
+    }
+
+    const { data, error } = await supabaseClient
+        .from("products")
+        .select("id, stock, is_active")
+        .in("id", cart.map(item => item.id));
+
+    if (error || !data) {
+        checkoutItems.innerHTML =
+            "<p>Unable to verify product availability. Please refresh.</p>";
+        return;
+    }
+
+    const unavailable = [];
+
+    cart.forEach(item => {
+        const latestProduct = data.find(
+            product => String(product.id) === String(item.id)
+        );
+
+        const availableStock = latestProduct && latestProduct.is_active
+            ? Number(latestProduct.stock || 0)
+            : 0;
+
+        if (Number(item.quantity) > availableStock) {
+            unavailable.push(item.name);
+        }
+    });
+
+    if (unavailable.length > 0) {
+        checkoutItems.innerHTML = `
+            <p class="out-of-stock">
+                Some products are no longer available in the requested
+                quantities. Please return to your shopping bag and update it.
+            </p>
+        `;
+
+        if (checkoutForm) {
+            checkoutForm.querySelector('button[type="submit"]').disabled = true;
         }
 
         return;
@@ -994,14 +1225,15 @@ function renderCheckout() {
         checkoutTotal.textContent = formatPrice(subtotal);
     }
 }
-
 // ==========================================
 // CHECKOUT FORM
 // ==========================================
 
 if (checkoutForm) {
-    checkoutForm.addEventListener("submit", event => {
+    checkoutForm.addEventListener("submit", async event => {
         event.preventDefault();
+
+        const status = document.getElementById("checkoutStatus");
 
         if (cart.length === 0) {
             alert("Your shopping bag is empty.");
@@ -1024,28 +1256,86 @@ if (checkoutForm) {
             return;
         }
 
-        const order = {
-            customer: { name, phone, address, city, pincode },
-            items: cart,
-            subtotal: getSubtotal(),
-            delivery: "To be confirmed",
-            status: "Pending confirmation",
-            createdAt: new Date().toISOString()
-        };
-
-        localStorage.setItem("adoraPendingOrder", JSON.stringify(order));
-
-        const status = document.getElementById("checkoutStatus");
-
-        if (status) {
-            status.textContent =
-                "Your details have been saved in this browser for testing. Your order has NOT been sent to Adora yet.";
+        if (!supabaseClient) {
+            alert("Database connection is unavailable.");
+            return;
         }
 
-        alert(
-            "Your checkout details have been saved for testing. " +
-            "The order is not yet submitted to Adora."
+        const subtotal = getSubtotal();
+
+        const orderData = {
+            name: name,
+            phone: phone,
+            address: address,
+            customer_city: city,
+            customer_pin_code: pincode,
+            items: cart,
+            subtotal: subtotal,
+            coupon_code: null,
+            discount_amount: 0,
+            delivery_fee: 0,
+            total: subtotal,
+            status: "Pending"
+        };
+
+        const submitButton = checkoutForm.querySelector(
+            'button[type="submit"]'
         );
+
+        submitButton.disabled = true;
+        submitButton.textContent = "SUBMITTING ORDER...";
+
+        if (status) {
+            status.textContent = "Submitting your order...";
+        }
+
+        try {
+            const { data, error } = await supabaseClient.functions.invoke(
+                "swift-api",
+                {
+                    body: orderData
+                }
+            );
+            if (error) {
+                let message = error.message || "Order submission failed. Please try again.";
+
+                try {
+                    const responseBody = await error.context.json();
+
+                    if (responseBody?.error) {
+                        message = responseBody.error;
+                    }
+                } catch {
+                    // Keep the original error message.
+                }
+
+                throw new Error(message);
+            }
+            localStorage.removeItem("adoraPendingOrder");
+
+            if (status) {
+                status.textContent =
+                    `Order #${data.orderId} submitted successfully!`;
+            }
+
+            alert(
+                `Your order has been submitted successfully! Order ID: ${data.orderId}`
+            );
+
+        } catch (error) {
+            console.error("Order submission error:", error);
+
+            if (status) {
+                status.textContent =
+                    "Unable to submit your order: " + error.message;
+            }
+
+            alert(error.message || "Order submission failed. Please try again.");
+
+        } finally {
+            submitButton.disabled = false;
+            submitButton.textContent = "PREPARE MY ORDER";
+        }
     });
 }
 

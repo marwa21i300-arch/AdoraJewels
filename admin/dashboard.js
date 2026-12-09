@@ -18,12 +18,13 @@ document.addEventListener("DOMContentLoaded", async function () {
     const productSubcategory = document.getElementById("productSubcategory");
     const productDescription = document.getElementById("productDescription");
     const productPrice = document.getElementById("productPrice");
+    const productMRP = document.getElementById("productMRP");
     const productStock = document.getElementById("productStock");
     const productImage = document.getElementById("productImage");
     const productActive = document.getElementById("productActive");
     const productMessage = document.getElementById("productMessage");
     const productList = document.getElementById("productList");
-    const imagePreview = document.getElementById("imagePreview");
+    const imagePreviewContainer = document.getElementById("imagePreviewContainer");
     const imageHelp = document.getElementById("imageHelp");
     const saveProductButton = document.getElementById("saveProductButton");
     const cancelEditButton = document.getElementById("cancelEditButton");
@@ -112,6 +113,10 @@ document.addEventListener("DOMContentLoaded", async function () {
     let categories = [];
     let products = [];
     let editingProduct = null;
+
+    let existingProductImages = [];
+    let selectedProductImages = [];
+    let previewObjectURLs = [];
 
     function showMessage(element, message, isError = false) {
         if (!element) return;
@@ -574,11 +579,48 @@ document.addEventListener("DOMContentLoaded", async function () {
     // PRODUCT IMAGE PREVIEW
     // ======================================
 
+    function clearImagePreviews() {
+        previewObjectURLs.forEach(url => URL.revokeObjectURL(url));
+        previewObjectURLs = [];
+    }
+
+    function renderImagePreviews() {
+        clearImagePreviews();
+
+        const images = [
+            ...existingProductImages,
+            ...selectedProductImages
+        ];
+
+        imagePreviewContainer.innerHTML = "";
+
+        images.forEach((image, index) => {
+            const imageURL = typeof image === "string"
+                ? image
+                : URL.createObjectURL(image);
+
+            if (typeof image !== "string") {
+                previewObjectURLs.push(imageURL);
+            }
+
+            const preview = document.createElement("div");
+            preview.className = "admin-image-preview";
+
+            preview.innerHTML = `
+                <img src="${escapeHTML(imageURL)}"
+                     alt="Product image ${index + 1}">
+                <span>${index === 0 ? "Main Image" : `Image ${index + 1}`}</span>
+                <button type="button" data-remove-image="${index}">
+                    Remove
+                </button>
+            `;
+
+            imagePreviewContainer.appendChild(preview);
+        });
+    }
+
     productImage.addEventListener("change", function () {
-
-        const file = productImage.files[0];
-
-        if (!file) return;
+        const files = Array.from(productImage.files || []);
 
         const allowedTypes = [
             "image/jpeg",
@@ -586,25 +628,55 @@ document.addEventListener("DOMContentLoaded", async function () {
             "image/webp"
         ];
 
-        if (!allowedTypes.includes(file.type)) {
+        if (files.some(file => !allowedTypes.includes(file.type))) {
             showMessage(
                 productMessage,
-                "Please choose a JPG, PNG or WEBP image.",
+                "Please choose only JPG, PNG or WEBP images.",
                 true
             );
+
             productImage.value = "";
             return;
         }
 
-        const imageURL = URL.createObjectURL(file);
+        if (existingProductImages.length + selectedProductImages.length + files.length > 5) {
+            showMessage(
+                productMessage,
+                "You can add a maximum of 5 images per product.",
+                true
+            );
 
-        imagePreview.src = imageURL;
-        imagePreview.hidden = false;
+            productImage.value = "";
+            return;
+        }
 
-        imageHelp.textContent = file.name;
+        selectedProductImages.push(...files);
 
+        productImage.value = "";
+
+        renderImagePreviews();
+
+        showMessage(productMessage, "Images selected successfully.");
     });
 
+    imagePreviewContainer.addEventListener("click", function (event) {
+        const removeButton = event.target.closest("[data-remove-image]");
+
+        if (!removeButton) return;
+
+        const index = Number(removeButton.dataset.removeImage);
+
+        if (index < existingProductImages.length) {
+            existingProductImages.splice(index, 1);
+        } else {
+            selectedProductImages.splice(
+                index - existingProductImages.length,
+                1
+            );
+        }
+
+        renderImagePreviews();
+    });
 
     // ======================================
     // UPLOAD PRODUCT IMAGE
@@ -656,22 +728,38 @@ document.addEventListener("DOMContentLoaded", async function () {
                 throw new Error("Please select a category.");
             }
 
-            let imageURL = editingProduct?.image_url || null;
 
-            const selectedFile = productImage.files[0];
+            const uploadedImageURLs = await Promise.all(
+                selectedProductImages.map(file => uploadProductImage(file))
+            );
 
-            if (selectedFile) {
-                imageURL = await uploadProductImage(selectedFile);
+            const finalImageURLs = [
+                ...existingProductImages,
+                ...uploadedImageURLs
+            ];
+
+            const imageURL = finalImageURLs[0] || null;
+            const mrp = Number(productMRP.value);
+            const sellingPrice = Number(productPrice.value);
+
+            if (mrp <= 0 || sellingPrice <= 0 || sellingPrice > mrp) {
+                showMessage(
+                    productMessage,
+                    "MRP must be greater than or equal to the selling price."
+                );
+                return;
             }
-
+            
             const productData = {
                 name: productName.value.trim(),
                 category: selectedCategory,
                 subcategory: selectedSubcategory || null,
                 description: productDescription.value.trim(),
-                price: Number(productPrice.value),
+                mrp: mrp,
+                price: sellingPrice,
                 stock: Number(productStock.value),
                 image_url: imageURL,
+                image_urls: finalImageURLs,
                 is_active: productActive.checked
             };
 
@@ -741,28 +829,28 @@ document.addEventListener("DOMContentLoaded", async function () {
     // RESET PRODUCT FORM
     // ======================================
 
-    function resetProductForm() {
+    
+function resetProductForm() {
+    productForm.reset();
 
-        productForm.reset();
+    productId.value = "";
+    editingProduct = null;
 
-        productId.value = "";
-        editingProduct = null;
+    existingProductImages = [];
+    selectedProductImages = [];
 
-        productSubcategory.innerHTML =
-            '<option value="">Select subcategory</option>';
+    clearImagePreviews();
+    imagePreviewContainer.innerHTML = "";
 
-        productActive.checked = true;
+    productSubcategory.innerHTML =
+        '<option value="">Select subcategory</option>';
 
-        imagePreview.src = "";
-        imagePreview.hidden = true;
+    productActive.checked = true;
 
-        imageHelp.textContent =
-            "Choose a photo from your computer.";
+    saveProductButton.textContent = "Add Product";
+    cancelEditButton.hidden = true;
+}
 
-        saveProductButton.textContent = "Add Product";
-        cancelEditButton.hidden = true;
-
-    }
 
 
     cancelEditButton.addEventListener("click", function () {
@@ -803,52 +891,99 @@ document.addEventListener("DOMContentLoaded", async function () {
     // DISPLAY PRODUCTS
     // ======================================
 
-    function renderProductList() {
+    
 
-        if (products.length === 0) {
-            productList.innerHTML = "<p>No products added yet.</p>";
-            return;
-        }
 
-        productList.innerHTML = products.map(function (product) {
+function renderProductList() {
 
-            return `
-                <div style="border:1px solid #ddd; padding:15px; margin:12px 0; border-radius:10px;">
+    if (products.length === 0) {
+        productList.innerHTML = "<p>No products added yet.</p>";
+        return;
+    }
 
+    productList.innerHTML = products.map(function (product) {
+
+        const price = Number(product.price || 0);
+        const mrp = Number(product.mrp ?? product.price ?? 0);
+        const stock = Number(product.stock || 0);
+
+        const discount = mrp > price && mrp > 0
+            ? Math.round(((mrp - price) / mrp) * 100)
+            : 0;
+
+        return `
+            <div class="product-admin-card">
+
+                <div class="product-admin-image">
                     ${
                         product.image_url
-                            ? `<img src="${escapeHTML(product.image_url)}"
+                            ? `<img
+                                src="${escapeHTML(product.image_url)}"
                                 alt="${escapeHTML(product.name)}"
-                                style="width:100px;height:100px;object-fit:cover;border-radius:8px;">`
-                            : ""
+                                loading="lazy"
+                            >`
+                            : `<div class="no-product-image">No Image</div>`
                     }
+                </div>
+
+                <div class="product-admin-info">
 
                     <h3>${escapeHTML(product.name)}</h3>
 
-                    <p>Category: ${escapeHTML(product.category)}</p>
+                    <p class="admin-product-price">
+                        ₹${price.toFixed(2)}
+                    </p>
 
-                    <p>Subcategory: ${escapeHTML(product.subcategory || "None")}</p>
+                    ${
+                        mrp > price
+                            ? `<p>
+                                MRP: <del>₹${mrp.toFixed(2)}</del>
+                                <strong>(${discount}% OFF)</strong>
+                               </p>`
+                            : `<p>MRP: ₹${mrp.toFixed(2)}</p>`
+                    }
 
-                    <p>Price: ₹${Number(product.price).toFixed(2)}</p>
+                    <p>
+                        ${escapeHTML(product.category)}
+                        ${product.subcategory
+                            ? " / " + escapeHTML(product.subcategory)
+                            : ""}
+                    </p>
 
-                    <p>Stock: ${escapeHTML(product.stock)}</p>
+                    <p>
+                        Stock:
+                        <strong>${stock}</strong>
+                    </p>
 
-                    <p>Status: ${product.is_active ? "Visible" : "Hidden"}</p>
+                    <span class="product-admin-status ${
+                        product.is_active ? "visible" : "hidden"
+                    }">
+                        ${product.is_active ? "Visible" : "Hidden"}
+                    </span>
 
-                    <button type="button" data-edit-product="${escapeHTML(product.id)}">
+                </div>
+
+                <div class="product-admin-actions">
+
+                    <button type="button"
+                        data-edit-product="${escapeHTML(product.id)}">
                         Edit
                     </button>
 
-                    <button type="button" data-delete-product="${escapeHTML(product.id)}">
+                    <button type="button"
+                        class="delete-product-button"
+                        data-delete-product="${escapeHTML(product.id)}">
                         Delete
                     </button>
 
                 </div>
-            `;
 
-        }).join("");
+            </div>
+        `;
 
-    }
+    }).join("");
+
+}
 
 
     // ======================================
@@ -856,7 +991,7 @@ document.addEventListener("DOMContentLoaded", async function () {
     // ======================================
 
     productList.addEventListener("click", async function (event) {
-
+console.log("PRODUCT LIST CLICKED", event.target);
         const editButton = event.target.closest("[data-edit-product]");
         const deleteButton = event.target.closest("[data-delete-product]");
 
@@ -880,19 +1015,21 @@ document.addEventListener("DOMContentLoaded", async function () {
 
             productDescription.value = product.description || "";
             productPrice.value = product.price ?? "";
+            productMRP.value = product.mrp ?? product.price ?? "";
             productStock.value = product.stock ?? "";
             productActive.checked = product.is_active !== false;
 
+            
             productImage.value = "";
 
-            if (product.image_url) {
-                imagePreview.src = product.image_url;
-                imagePreview.hidden = false;
-                imageHelp.textContent = "Choose a new photo to replace the current one.";
-            } else {
-                imagePreview.hidden = true;
-                imageHelp.textContent = "Choose a photo from your computer.";
-            }
+            existingProductImages = Array.isArray(product.image_urls)
+                ? [...product.image_urls]
+                : (product.image_url ? [product.image_url] : []);
+
+            selectedProductImages = [];
+
+            renderImagePreviews();
+
 
             saveProductButton.textContent = "Update Product";
             cancelEditButton.hidden = false;
@@ -945,10 +1082,184 @@ document.addEventListener("DOMContentLoaded", async function () {
 
 
     // ======================================
+    // ORDERS MANAGEMENT
+    // ======================================
+
+    const ordersList = document.getElementById("ordersList");
+    const ordersMessage = document.getElementById("ordersMessage");
+    const refreshOrdersButton = document.getElementById("refreshOrdersButton");
+
+    const orderStatuses = [
+        "Pending",
+        "Confirmed",
+        "Processing",
+        "Shipped",
+        "Delivered",
+        "Cancelled"
+    ];
+
+    let orders = [];
+
+    function formatOrderItems(items) {
+    if (typeof items === "string") {
+        try {
+            items = JSON.parse(items);
+        } catch {
+            return "Unable to read product details.";
+        }
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+        return "No item details available.";
+    }
+
+    return items.map(item => {
+        const name = escapeHTML(item.name || "Product");
+        const quantity = Number(item.quantity || 0);
+        const price = Number(item.price || 0);
+        const subtotal = quantity * price;
+
+        return `${name} × ${quantity} — ₹${subtotal.toFixed(2)}`;
+    }).join("\n");
+}
+
+    function renderOrders() {
+        document.getElementById("totalOrders").textContent = orders.length;
+
+        document.getElementById("pendingOrders").textContent =
+            orders.filter(order => order.status === "Pending").length;
+
+        document.getElementById("deliveredOrders").textContent =
+            orders.filter(order => order.status === "Delivered").length;
+
+        if (orders.length === 0) {
+            ordersList.innerHTML = "<p>No orders received yet.</p>";
+            return;
+        }
+
+        ordersList.innerHTML = orders.map(order => {
+            const currentStatus = order.status || "Pending";
+
+            const statusOptions = [...new Set([
+                ...orderStatuses,
+                currentStatus
+            ])];
+
+            return `
+                <div class="order-card">
+                    <h3>Order #${escapeHTML(order.id)}</h3>
+
+                    <p><strong>Customer:</strong> ${escapeHTML(order.name)}</p>
+                    <p><strong>Phone:</strong> ${escapeHTML(order.phone)}</p>
+
+                    <p><strong>Address:</strong>
+                        ${escapeHTML(order.address)},
+                        ${escapeHTML(order.customer_city)},
+                        ${escapeHTML(order.customer_pin_code)}
+                    </p>
+
+                    <h4>Ordered Products</h4>
+                    <div class="ordered-products">
+                        ${formatOrderItems(order.items).split("\n").map(item => `
+                            <p>${item}</p>
+                        `).join("")}
+                    </div>
+
+                    <p>Subtotal: ₹${Number(order.subtotal || 0).toFixed(2)}</p>
+                    <p>Coupon: ${escapeHTML(order.coupon_code || "None")}</p>
+                    <p>Discount: ₹${Number(order.discount_amount || 0).toFixed(2)}</p>
+                    <p>Delivery: ₹${Number(order.delivery_fee || 0).toFixed(2)}</p>
+
+                    <h3>Total: ₹${Number(order.total || 0).toFixed(2)}</h3>
+
+                    <p><strong>Order Date:</strong>
+                        ${order.created_at
+                            ? escapeHTML(new Date(order.created_at).toLocaleString())
+                            : "Not available"}
+                    </p>
+
+                    <label>Order Status</label>
+
+                    <select data-order-status="${escapeHTML(order.id)}">
+                        ${statusOptions.map(status => `
+                            <option value="${escapeHTML(status)}"
+                                ${status === currentStatus ? "selected" : ""}>
+                                ${escapeHTML(status)}
+                            </option>
+                        `).join("")}
+                    </select>
+                </div>
+            `;
+        }).join("");
+    }
+
+    async function loadOrders() {
+        ordersList.textContent = "Loading orders...";
+
+        const { data, error } = await supabaseClient
+            .from("orders")
+            .select("*")
+            .order("created_at", { ascending: false });
+
+        if (error) {
+            ordersList.textContent =
+                "Unable to load orders: " + error.message;
+            return;
+        }
+
+        orders = data || [];
+        renderOrders();
+    }
+
+    refreshOrdersButton.addEventListener("click", loadOrders);
+
+    const ordersNavButton = document.querySelector(
+        '[data-section="orders"]'
+    );
+
+    ordersNavButton.addEventListener("click", loadOrders);
+
+    ordersList.addEventListener("change", async function (event) {
+        const statusSelect = event.target.closest("[data-order-status]");
+
+        if (!statusSelect) return;
+
+        const orderId = statusSelect.dataset.orderStatus;
+        const newStatus = statusSelect.value;
+
+        statusSelect.disabled = true;
+
+        const { error } = await supabaseClient
+            .from("orders")
+            .update({ status: newStatus })
+            .eq("id", orderId);
+
+        statusSelect.disabled = false;
+
+        if (error) {
+            alert("Unable to update order status: " + error.message);
+            await loadOrders();
+            return;
+        }
+
+        const order = orders.find(item =>
+            String(item.id) === String(orderId)
+        );
+
+        if (order) {
+            order.status = newStatus;
+        }
+
+        renderOrders();
+
+        showMessage(ordersMessage, "Order status updated successfully!");
+    });
+
+    // ======================================
     // INITIAL LOAD
     // ======================================
 
     await loadCategories();
     await loadProducts();
-
+    await loadOrders();
 });

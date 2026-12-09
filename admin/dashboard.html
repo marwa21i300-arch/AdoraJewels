@@ -85,15 +85,26 @@
                     placeholder="Describe your product"
                 ></textarea>
 
-                <label for="productPrice">Price (₹)</label>
+                <label for="productMRP">MRP (₹)</label>
+                <input
+                    type="number"
+                    id="productMRP"
+                    min="0"
+                    step="0.01"
+                    required
+                    placeholder="Example: 299"
+                >
+
+                <label for="productPrice">Selling Price (₹)</label>
                 <input
                     type="number"
                     id="productPrice"
                     min="0"
                     step="0.01"
                     required
+                    placeholder="Example: 199"
                 >
-
+                
                 <label for="productStock">Stock Quantity</label>
                 <input
                     type="number"
@@ -103,23 +114,21 @@
                     required
                 >
 
-                <label for="productImage">Product Photo</label>
+
+                <label for="productImage">Product Photos (Maximum 5)</label>
+
                 <input
                     type="file"
                     id="productImage"
                     accept="image/jpeg,image/png,image/webp"
+                    multiple
                 >
 
                 <p id="imageHelp">
-                    Choose a photo from your computer.
+                    Select up to 5 product photos. The first image will be the main image.
                 </p>
 
-                <img
-                    id="imagePreview"
-                    alt="Product preview"
-                    hidden
-                    style="max-width:180px; border-radius:10px; margin-top:10px;"
-                >
+                <div id="imagePreviewContainer" class="image-preview-container"></div>
 
                 <label>
                     <input type="checkbox" id="productActive" checked>
@@ -248,14 +257,41 @@
 
         </section>
 
+<!-- ORDERS MANAGEMENT -->
 
-        <!-- ORDERS -->
+<section id="orders" class="admin-section" hidden>
 
-        <section id="orders" class="admin-section" hidden>
-            <h2>Manage Orders</h2>
-            <p>View and update customer orders.</p>
-        </section>
+    <h2>Manage Orders</h2>
+    <p>View customer orders and manage their status.</p>
 
+    <div class="orders-summary">
+        <div class="order-stat">
+            <h3 id="totalOrders">0</h3>
+            <p>Total Orders</p>
+        </div>
+
+        <div class="order-stat">
+            <h3 id="pendingOrders">0</h3>
+            <p>Pending Orders</p>
+        </div>
+
+        <div class="order-stat">
+            <h3 id="deliveredOrders">0</h3>
+            <p>Delivered Orders</p>
+        </div>
+    </div>
+
+    <button type="button" id="refreshOrdersButton">
+        Refresh Orders
+    </button>
+
+    <div id="ordersMessage"></div>
+
+    <div id="ordersList">
+        Loading orders...
+    </div>
+
+</section>
 
         <!-- COUPONS -->
 
