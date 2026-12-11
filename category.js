@@ -6,7 +6,6 @@
 // ==========================================
 
 let categoryProducts = [];
-let categoryCart = [];
 
 const params = new URLSearchParams(window.location.search);
 const selectedCategory = params.get("category") || "";
@@ -25,21 +24,17 @@ const inStockOnly = document.getElementById("inStockOnly");
 const sortProducts = document.getElementById("sortProducts");
 const clearFilters = document.getElementById("clearFilters");
 
-const categoryCartCount = document.getElementById("categoryCartCount");
-
 // ==========================================
 // CATEGORY BANNER IMAGES
 // ==========================================
 
-
 const categoryBanners = {
     "anti-tarnish chains": "images/modelchain.jpeg",
     "anti-tarnish earrings": "images/Earing.jpeg",
-   "anti - tarnish bracelets": "images/modelchainbrace.jpeg",
+    "anti - tarnish bracelets": "images/modelchainbrace.jpeg",
     "anti-tarnish rings": "images/modelring.jpeg",
-    "earrings": "images/modelearing.jpeg",
+    "earrings": "images/modelearing.jpeg"
 };
-
 
 // ==========================================
 // HELPERS
@@ -68,34 +63,8 @@ function categoryFormatPrice(price) {
 }
 
 // ==========================================
-// LOAD CART
-// ==========================================
-
-try {
-    categoryCart = JSON.parse(localStorage.getItem("adoraCart")) || [];
-
-    if (!Array.isArray(categoryCart)) {
-        categoryCart = [];
-    }
-} catch {
-    categoryCart = [];
-}
-
-function updateCategoryCartCount() {
-    const quantity = categoryCart.reduce(
-        (total, item) => total + Number(item.quantity || 0),
-        0
-    );
-
-    if (categoryCartCount) {
-        categoryCartCount.textContent = quantity;
-    }
-}
-
-// ==========================================
 // CATEGORY BANNER
 // ==========================================
-
 
 function renderCategoryBanner() {
     const heading = document.querySelector(".category-heading");
@@ -141,7 +110,6 @@ function renderCategoryBanner() {
     heading.style.display = "none";
 }
 
-
 // ==========================================
 // CATEGORY MATCHING
 // ==========================================
@@ -149,12 +117,9 @@ function renderCategoryBanner() {
 function matchesSelectedCategory(product) {
     const selected = normalizeCategory(selectedCategory);
 
-    const mainCategory = normalizeCategory(product.category);
-    const subCategory = normalizeCategory(product.subcategory);
-
     return (
-        mainCategory === selected ||
-        subCategory === selected
+        normalizeCategory(product.category) === selected ||
+        normalizeCategory(product.subcategory) === selected
     );
 }
 
@@ -200,6 +165,11 @@ async function loadCategoryProducts() {
                 stock: Number(product.stock || 0)
             }))
             .filter(matchesSelectedCategory);
+
+        // Make the category products available to the shared cart
+        if (typeof products !== "undefined") {
+            products = categoryProducts;
+        }
 
         renderCategoryProducts();
 
@@ -255,7 +225,6 @@ function getFilteredCategoryProducts() {
 // RENDER PRODUCTS
 // ==========================================
 
-
 function renderCategoryProducts() {
     const filtered = getFilteredCategoryProducts();
 
@@ -269,10 +238,6 @@ function renderCategoryProducts() {
     filtered.forEach(product => {
         const card = document.createElement("div");
         card.className = "product-card";
-        card.dataset.productId = product.id;
-        card.setAttribute("role", "link");
-        card.setAttribute("tabindex", "0");
-        card.setAttribute("aria-label", `View ${product.name}`);
 
         const price = Number(product.price || 0);
         const mrp = Number(product.mrp ?? product.price ?? 0);
@@ -287,26 +252,12 @@ function renderCategoryProducts() {
                    loading="lazy">`
             : `<div class="no-product-image">Image coming soon</div>`;
 
-        const pricingHTML = `
-            <div class="product-pricing">
-                <span class="product-price">
-                    ${categoryFormatPrice(price)}
-                </span>
-
-                ${mrp > price ? `
-                    <span class="product-mrp">
-                        ${categoryFormatPrice(mrp)}
-                    </span>
-                    <span class="product-discount">
-                        ${discount}% OFF
-                    </span>
-                ` : ""}
-            </div>
-        `;
-
         card.innerHTML = `
             <div class="product-image-placeholder">
-                ${imageHTML}
+                <a href="product.html?id=${encodeURIComponent(product.id)}"
+                   class="category-product-image-link">
+                    ${imageHTML}
+                </a>
             </div>
 
             <div class="product-details">
@@ -314,17 +265,47 @@ function renderCategoryProducts() {
                     ${escapeCategoryHTML(product.category)}
                 </span>
 
-                <h3>${escapeCategoryHTML(product.name)}</h3>
+                <a href="product.html?id=${encodeURIComponent(product.id)}"
+                   class="category-product-name">
+                    <h3>${escapeCategoryHTML(product.name)}</h3>
+                </a>
 
-                ${pricingHTML}
+                <div class="product-pricing">
+                    <span class="product-price">
+                        ${categoryFormatPrice(price)}
+                    </span>
+
+                    ${mrp > price ? `
+                        <span class="product-mrp">
+                            ${categoryFormatPrice(mrp)}
+                        </span>
+                        <span class="product-discount">
+                            ${discount}% OFF
+                        </span>
+                    ` : ""}
+                </div>
 
                 <span class="product-stock-label">
                     ${product.stock > 0 ? "In Stock" : "Out of Stock"}
                 </span>
 
-                <span class="view-product-link">
-                    View Product →
-                </span>
+                <button
+                    type="button"
+                    class="category-add-button"
+                    data-add-product="${escapeCategoryHTML(product.id)}"
+                    ${product.stock <= 0 ? "disabled" : ""}
+                >
+                    ${product.stock > 0 ? "ADD TO BAG" : "OUT OF STOCK"}
+                </button>
+
+                <a href="product.html?id=${encodeURIComponent(product.id)}"
+                   class="category-view-button">
+                    VIEW PRODUCT
+                </a>
+
+                <p class="category-cart-message"
+                   data-message-for="${escapeCategoryHTML(product.id)}"
+                   aria-live="polite"></p>
             </div>
         `;
 
@@ -332,31 +313,77 @@ function renderCategoryProducts() {
     });
 }
 
+// ==========================================
+// SHARED CART - ADD PRODUCT
+// ==========================================
+
+function addCategoryProductToCart(product, messageElement) {
+    if (!product || Number(product.stock) <= 0) {
+        if (messageElement) {
+            messageElement.textContent = "This product is out of stock.";
+        }
+        return;
+    }
+
+    // Use the shared cart loaded by script.js
+    const existingItem = cart.find(item =>
+        String(item.id) === String(product.id) &&
+        !item.selected_color
+    );
+
+    if (existingItem) {
+        if (Number(existingItem.quantity) >= Number(product.stock)) {
+            if (messageElement) {
+                messageElement.textContent = "Maximum available stock reached.";
+            }
+            return;
+        }
+
+        existingItem.quantity++;
+    } else {
+        cart.push({
+            ...product,
+            quantity: 1,
+            selected_color: null
+        });
+    }
+
+    // Save and refresh the shared cart popup and count
+    saveCart();
+    renderCart();
+
+    if (messageElement) {
+        messageElement.textContent = "Added to your shopping bag!";
+    }
+
+    if (typeof openCart === "function") {
+        openCart();
+    }
+}
 
 // ==========================================
-// OPEN PRODUCT PAGE
+// PRODUCT CARD EVENTS
 // ==========================================
 
 categoryProductGrid.addEventListener("click", event => {
-    const card = event.target.closest(".product-card");
+    const addButton = event.target.closest("[data-add-product]");
 
-    if (!card) return;
-
-    window.location.href =
-        `product.html?id=${encodeURIComponent(card.dataset.productId)}`;
-});
-
-categoryProductGrid.addEventListener("keydown", event => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-
-    const card = event.target.closest(".product-card");
-
-    if (!card) return;
+    if (!addButton) return;
 
     event.preventDefault();
+    event.stopPropagation();
 
-    window.location.href =
-        `product.html?id=${encodeURIComponent(card.dataset.productId)}`;
+    const productId = addButton.dataset.addProduct;
+
+    const product = categoryProducts.find(
+        item => String(item.id) === String(productId)
+    );
+
+    const messageElement = categoryProductGrid.querySelector(
+        `[data-message-for="${CSS.escape(productId)}"]`
+    );
+
+    addCategoryProductToCart(product, messageElement);
 });
 
 // ==========================================
@@ -380,21 +407,7 @@ clearFilters.addEventListener("click", () => {
 });
 
 // ==========================================
-// CART BUTTON
-// ==========================================
-
-const categoryCartButton =
-    document.getElementById("categoryCartButton");
-
-if (categoryCartButton) {
-    categoryCartButton.addEventListener("click", () => {
-        window.location.href = "index.html#shop";
-    });
-}
-
-// ==========================================
 // INITIALISE
 // ==========================================
 
-updateCategoryCartCount();
 loadCategoryProducts();

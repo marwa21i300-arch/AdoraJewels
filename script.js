@@ -59,14 +59,11 @@ function saveCart() {
 
 function getSubtotal() {
     return cart.reduce(
-        (total, item) => total + Number(item.price) * Number(item.quantity),
+        (total, item) =>
+            total + Number(item.price || 0) * Number(item.quantity || 0),
         0
     );
 }
-
-// ==========================================
-// FAVORITES SYSTEM
-// ==========================================
 
 // ==========================================
 // FAVORITES SYSTEM
@@ -137,7 +134,6 @@ function renderFavoritesPage() {
 
         card.innerHTML = `
             <div class="product-image-placeholder">
-
                 <img
                     src="${escapeHTML(product.image_url || "")}"
                     alt="${escapeHTML(product.name)}"
@@ -147,35 +143,30 @@ function renderFavoritesPage() {
                 <button
                     class="favorite-toggle is-favorite"
                     type="button"
-                    data-product-id="${product.id}"
+                    data-product-id="${escapeHTML(product.id)}"
                     aria-label="Remove from favorites">
                     ♥
                 </button>
-
             </div>
 
-            
-        <div class="product-details">
+            <div class="product-details">
+                <span class="product-category">
+                    ${escapeHTML(product.subcategory || product.category)}
+                </span>
 
-            <span class="product-category">
-                ${escapeHTML(product.subcategory || product.category)}
-            </span>
+                <h3>${escapeHTML(product.name)}</h3>
 
-            <h3>${escapeHTML(product.name)}</h3>
+                <span class="product-price">
+                    ${formatPrice(product.price)}
+                </span>
 
-            <span class="product-price">
-                ${formatPrice(product.price)}
-            </span>
-
-            <button
-                class="view-favorite-product"
-                type="button"
-                data-product-id="${product.id}">
-                View Product →
-            </button>
-
-        </div>
-
+                <button
+                    class="view-favorite-product"
+                    type="button"
+                    data-product-id="${escapeHTML(product.id)}">
+                    View Product →
+                </button>
+            </div>
         `;
 
         grid.appendChild(card);
@@ -190,7 +181,6 @@ const favoritesContainer = document.getElementById("favoritesContainer");
 
 if (favoritesContainer) {
     favoritesContainer.addEventListener("click", event => {
-
         const favoriteButton = event.target.closest(".favorite-toggle");
 
         if (favoriteButton) {
@@ -245,13 +235,15 @@ async function loadCategories() {
 
         if (error) throw error;
 
-        const mainCategories = data.filter(category =>
+        const categoryData = data || [];
+
+        const mainCategories = categoryData.filter(category =>
             category.parent_id === null
         );
 
         categories = mainCategories.map(parent => ({
             ...parent,
-            subcategories: data.filter(child =>
+            subcategories: categoryData.filter(child =>
                 child.parent_id !== null &&
                 String(child.parent_id) === String(parent.id)
             )
@@ -272,13 +264,16 @@ async function loadCategories() {
 
 async function loadProducts() {
     if (
-    (!productGrid && !document.getElementById("favoritesContainer")) ||
-    typeof supabaseClient === "undefined"
-) return;
+        (!productGrid && !document.getElementById("favoritesContainer")) ||
+        typeof supabaseClient === "undefined"
+    ) {
+        return;
+    }
 
-if (productGrid) {
-    productGrid.innerHTML = "<p>Loading products...</p>";
-}
+    if (productGrid) {
+        productGrid.innerHTML = "<p>Loading products...</p>";
+    }
+
     try {
         const { data, error } = await supabaseClient
             .from("products")
@@ -288,7 +283,7 @@ if (productGrid) {
 
         if (error) throw error;
 
-        products = data.map(product => ({
+        products = (data || []).map(product => ({
             ...product,
             id: String(product.id),
             category: String(product.category || "").trim(),
@@ -297,20 +292,26 @@ if (productGrid) {
             stock: Number(product.stock || 0)
         }));
 
-        cart = cart
-            .filter(item => products.some(product =>
-                product.id === String(item.id)
-            ))
-            .map(item => {
-                const product = products.find(product =>
-                    product.id === String(item.id)
-                );
+        // Update product details in the cart without deleting
+        // items that are not loaded on the current page.
+        // Preserve quantities and selected colour variants.
 
-                return {
-                    ...product,
-                    quantity: Math.max(1, Number(item.quantity) || 1)
-                };
-            });
+        cart = cart.map(item => {
+            const product = products.find(product =>
+                String(product.id) === String(item.id)
+            );
+
+            if (!product) {
+                return item;
+            }
+
+            return {
+                ...item,
+                ...product,
+                quantity: Math.max(1, Number(item.quantity) || 1),
+                selected_color: item.selected_color || null
+            };
+        });
 
         saveCart();
 
@@ -322,20 +323,21 @@ if (productGrid) {
     } catch (error) {
         console.error("Could not load products:", error.message);
 
-if (productGrid) {
-    productGrid.innerHTML = `
-        <p class="empty-products">
-            We couldn't load products right now. Please refresh the page.
-        </p>
-    `;
-}
+        if (productGrid) {
+            productGrid.innerHTML = `
+                <p class="empty-products">
+                    We couldn't load products right now. Please refresh the page.
+                </p>
+            `;
+        }
 
-const favoritesContainer = document.getElementById("favoritesContainer");
+        const favoritesPage = document.getElementById("favoritesContainer");
 
-if (favoritesContainer) {
-    favoritesContainer.innerHTML =
-        "<p>Could not load favorites. Please refresh the page.</p>";
-}    }
+        if (favoritesPage) {
+            favoritesPage.innerHTML =
+                "<p>Could not load favorites. Please refresh the page.</p>";
+        }
+    }
 }
 
 // ==========================================
@@ -390,7 +392,7 @@ function productMatchesCategory(product, categoryName) {
         );
 
         return childNames.includes(productSubcategory) ||
-               childNames.includes(productCategory);
+            childNames.includes(productCategory);
     }
 
     const selectedSubcategory = categories
@@ -401,7 +403,7 @@ function productMatchesCategory(product, categoryName) {
 
     if (selectedSubcategory) {
         return productSubcategory === selectedName ||
-               productCategory === selectedName;
+            productCategory === selectedName;
     }
 
     return false;
@@ -628,8 +630,10 @@ function updateSearchSuggestions() {
         result.className = "search-result";
 
         result.innerHTML = `
-            <img src="${escapeHTML(product.image_url || "")}"
-                 alt="${escapeHTML(product.name)}">
+            <img
+                src="${escapeHTML(product.image_url || "")}"
+                alt="${escapeHTML(product.name)}"
+            >
 
             <span>
                 <strong>${escapeHTML(product.name)}</strong>
@@ -681,7 +685,6 @@ if (searchButton) {
 // DISPLAY PRODUCTS
 // ==========================================
 
-
 function renderProducts(category = selectedCategory) {
     if (!productGrid) return;
 
@@ -718,9 +721,13 @@ function renderProducts(category = selectedCategory) {
         card.className = "product-card";
         card.dataset.productId = product.id;
 
-        const cartItem = cart.find(item =>
-            String(item.id) === product.id
+        // Find the cart line for this product that has no colour variant.
+        const cartIndex = cart.findIndex(item =>
+            String(item.id) === String(product.id) &&
+            !item.selected_color
         );
+
+        const cartItem = cartIndex >= 0 ? cart[cartIndex] : null;
 
         const saved = isFavorite(product.id);
 
@@ -766,10 +773,12 @@ function renderProducts(category = selectedCategory) {
         }
 
         const imageHTML = product.image_url
-            ? `<img src="${escapeHTML(product.image_url)}"
-                   alt="${escapeHTML(product.name)}"
-                   loading="lazy"
-                   style="width:100%;height:100%;object-fit:cover;">`
+            ? `<img
+                src="${escapeHTML(product.image_url)}"
+                alt="${escapeHTML(product.name)}"
+                loading="lazy"
+                style="width:100%;height:100%;object-fit:cover;"
+            >`
             : "Image coming soon";
 
         let buttonHTML = "";
@@ -783,20 +792,26 @@ function renderProducts(category = selectedCategory) {
         } else if (cartItem) {
             buttonHTML = `
                 <div class="product-quantity">
-                    <button type="button" data-action="decrease"
-                        data-id="${product.id}">−</button>
+                    <button
+                        type="button"
+                        data-action="decrease"
+                        data-index="${cartIndex}">−</button>
 
                     <span>${cartItem.quantity}</span>
 
-                    <button type="button" data-action="increase"
-                        data-id="${product.id}"
+                    <button
+                        type="button"
+                        data-action="increase"
+                        data-index="${cartIndex}"
                         ${cartItem.quantity >= product.stock ? "disabled" : ""}>+</button>
                 </div>
             `;
         } else {
             buttonHTML = `
-                <button type="button" class="add-to-cart"
-                    data-product-id="${product.id}">
+                <button
+                    type="button"
+                    class="add-to-cart"
+                    data-product-id="${escapeHTML(product.id)}">
                     Add to Bag
                 </button>
             `;
@@ -809,14 +824,13 @@ function renderProducts(category = selectedCategory) {
                 <button
                     type="button"
                     class="favorite-toggle ${saved ? "is-favorite" : ""}"
-                    data-product-id="${product.id}"
+                    data-product-id="${escapeHTML(product.id)}"
                     aria-label="${saved ? "Remove from" : "Add to"} favorites"
                     aria-pressed="${saved}">
                     ${saved ? "♥" : "♡"}
                 </button>
             </div>
 
-           
             <div class="product-details">
                 <span class="product-category">
                     ${escapeHTML(product.subcategory || product.category)}
@@ -832,7 +846,6 @@ function renderProducts(category = selectedCategory) {
 
                 ${buttonHTML}
             </div>
-
         `;
 
         productGrid.appendChild(card);
@@ -843,7 +856,7 @@ function renderProducts(category = selectedCategory) {
 // CART POPUP
 // ==========================================
 
-if (cartButton) {
+if (cartButton && !document.getElementById("cartOverlay")) {
     document.body.insertAdjacentHTML("beforeend", `
         <div class="cart-overlay" id="cartOverlay">
             <div class="cart-popup" role="dialog"
@@ -852,8 +865,11 @@ if (cartButton) {
 
                 <div class="cart-popup-header">
                     <h2 id="cartTitle">Your Shopping Bag</h2>
-                    <button id="closeCart" class="close-cart"
-                            aria-label="Close shopping bag">×</button>
+
+                    <button
+                        id="closeCart"
+                        class="close-cart"
+                        aria-label="Close shopping bag">×</button>
                 </div>
 
                 <div id="cartItems"></div>
@@ -910,7 +926,7 @@ if (cartOverlay) {
 }
 
 // ==========================================
-// ADD TO CART, FAVORITES AND QUANTITY
+// ADD TO CART, FAVORITES AND PRODUCT QUANTITY
 // ==========================================
 
 if (productGrid) {
@@ -921,28 +937,35 @@ if (productGrid) {
 
             // FAVORITES BUTTON
             if (button.classList.contains("favorite-toggle")) {
-                const id = button.dataset.productId;
-
-                toggleFavorite(id);
+                toggleFavorite(button.dataset.productId);
                 return;
             }
 
             // ADD TO CART BUTTON
             if (button.classList.contains("add-to-cart")) {
-                const id = button.dataset.productId;
-                const product = products.find(item => item.id === id);
+                const id = String(button.dataset.productId);
 
-                if (!product || product.stock <= 0) return;
-
-                const existingItem = cart.find(item =>
+                const product = products.find(item =>
                     String(item.id) === id
                 );
 
-                if (existingItem) {
+                if (!product || product.stock <= 0) return;
+
+                const existingIndex = cart.findIndex(item =>
+                    String(item.id) === id && !item.selected_color
+                );
+
+                if (existingIndex >= 0) {
+                    const existingItem = cart[existingIndex];
+
                     if (existingItem.quantity >= product.stock) return;
+
                     existingItem.quantity++;
                 } else {
-                    cart.push({ ...product, quantity: 1 });
+                    cart.push({
+                        ...product,
+                        quantity: 1
+                    });
                 }
 
                 saveCart();
@@ -952,33 +975,49 @@ if (productGrid) {
                 return;
             }
 
-            // QUANTITY BUTTONS
-            const id = button.dataset.id;
+            // PRODUCT GRID QUANTITY BUTTONS
             const action = button.dataset.action;
+            const index = Number(button.dataset.index);
 
-            const item = cart.find(item => String(item.id) === id);
-            const product = products.find(item => item.id === id);
+            if (
+                (action === "increase" || action === "decrease") &&
+                Number.isInteger(index) &&
+                cart[index]
+            ) {
+                const item = cart[index];
 
-            if (!item || !product) return;
+                const product = products.find(product =>
+                    String(product.id) === String(item.id)
+                );
 
-            if (action === "increase" && item.quantity < product.stock) {
-                item.quantity++;
-            }
+                const stock = product
+                    ? Number(product.stock)
+                    : Number(item.stock);
 
-            if (action === "decrease") {
-                item.quantity--;
-
-                if (item.quantity <= 0) {
-                    cart = cart.filter(item => String(item.id) !== id);
+                if (action === "increase") {
+                    if (Number(item.quantity) < stock) {
+                        item.quantity++;
+                    } else {
+                        return;
+                    }
                 }
-            }
 
-            saveCart();
-            renderProducts();
-            renderCart();
-            return;
+                if (action === "decrease") {
+                    item.quantity--;
+
+                    if (item.quantity <= 0) {
+                        cart.splice(index, 1);
+                    }
+                }
+
+                saveCart();
+                renderProducts();
+                renderCart();
+                return;
+            }
         }
 
+        // OPEN PRODUCT DETAIL PAGE WHEN THE CARD IS CLICKED
         const card = event.target.closest(".product-card");
 
         if (card) {
@@ -1015,50 +1054,70 @@ function renderCart() {
             "<p>Your shopping bag is currently empty.</p>";
     }
 
-    cart.forEach(item => {
+    cart.forEach((item, index) => {
         const row = document.createElement("div");
         row.className = "cart-item";
 
-        const stock = Number(item.stock || 0);
+        const product = products.find(product =>
+            String(product.id) === String(item.id)
+        );
 
-        let stockMessage = "";
+        const rawStock = product
+            ? product.stock
+            : item.stock;
 
-        if (stock === 0) {
-            stockMessage = "Out of Stock";
-        } else if (stock <= 3) {
-            stockMessage = `Only ${stock} left`;
-        } else {
-            stockMessage = "In Stock";
-        }
+        const hasStockLimit =
+            rawStock !== undefined &&
+            rawStock !== null &&
+            rawStock !== "";
 
-        const exceedsStock = item.quantity > stock;
+        const stock = hasStockLimit
+            ? Math.max(0, Number(rawStock) || 0)
+            : Infinity;
+
+        const exceedsStock =
+            hasStockLimit && Number(item.quantity) > stock;
 
         row.innerHTML = `
             <div>
                 <strong>${escapeHTML(item.name)}</strong>
+
+                ${
+                    item.selected_color?.name
+                        ? `<p>Color: ${escapeHTML(item.selected_color.name)}</p>`
+                        : ""
+                }
+
                 <p>${formatPrice(item.price)} × ${item.quantity}</p>
 
                 ${
                     exceedsStock
                         ? `<p class="out-of-stock">
-                            Only ${stock} available in stock. Please reduce your quantity.
+                            Only ${stock} available in stock.
+                            Please reduce your quantity.
                         </p>`
                         : ""
-}
+                }
             </div>
 
             <div class="cart-actions">
-                <button type="button" data-action="decrease"
-                    data-id="${item.id}">−</button>
+                <button
+                    type="button"
+                    data-action="decrease"
+                    data-index="${index}">−</button>
 
                 <span>${item.quantity}</span>
 
-                <button type="button" data-action="increase"
-                    data-id="${item.id}"
-                    ${item.quantity >= stock ? "disabled" : ""}>+</button>
+                <button
+                    type="button"
+                    data-action="increase"
+                    data-index="${index}"
+                    ${Number(item.quantity) >= stock ? "disabled" : ""}>+</button>
 
-                <button type="button" data-action="remove"
-                    data-id="${item.id}">Remove</button>
+                <button
+                    type="button"
+                    data-action="remove"
+                    data-index="${index}">Remove</button>
             </div>
         `;
 
@@ -1067,6 +1126,7 @@ function renderCart() {
 
     cartSubtotal.textContent = formatPrice(getSubtotal());
 }
+
 // ==========================================
 // CART ITEM BUTTONS
 // ==========================================
@@ -1078,35 +1138,55 @@ if (cartItemsContainer) {
         const button = event.target.closest("button");
         if (!button) return;
 
-        const id = button.dataset.id;
+        const index = Number(button.dataset.index);
         const action = button.dataset.action;
 
-        const item = cart.find(item => String(item.id) === id);
-        const product = products.find(item => item.id === id);
+        if (!Number.isInteger(index) || !cart[index]) return;
 
-        if (!item) return;
+        const item = cart[index];
+
+        const product = products.find(product =>
+            String(product.id) === String(item.id)
+        );
+
+        const rawStock = product
+            ? product.stock
+            : item.stock;
+
+        const hasStockLimit =
+            rawStock !== undefined &&
+            rawStock !== null &&
+            rawStock !== "";
+
+        const stock = hasStockLimit
+            ? Math.max(0, Number(rawStock) || 0)
+            : Infinity;
 
         if (action === "increase") {
-            if (product && item.quantity < product.stock) {
-                item.quantity++;
+            if (Number(item.quantity) < stock) {
+                item.quantity = Number(item.quantity) + 1;
+            } else {
+                alert("You've reached the available stock limit.");
+                return;
             }
         }
 
         if (action === "decrease") {
-            item.quantity--;
+            item.quantity = Number(item.quantity) - 1;
 
             if (item.quantity <= 0) {
-                cart = cart.filter(item => String(item.id) !== id);
+                cart.splice(index, 1);
             }
         }
 
         if (action === "remove") {
-            cart = cart.filter(item => String(item.id) !== id);
+            cart.splice(index, 1);
         }
 
         saveCart();
         renderProducts();
         renderCart();
+        renderCheckout();
     });
 }
 
@@ -1137,6 +1217,15 @@ const checkoutSubtotal = document.getElementById("checkoutSubtotal");
 const checkoutTotal = document.getElementById("checkoutTotal");
 const checkoutForm = document.getElementById("checkoutForm");
 
+// COUPON VARIABLES
+
+let appliedCoupon = null;
+
+const couponCodeInput = document.getElementById("couponCodeInput");
+const applyCouponButton = document.getElementById("applyCouponButton");
+const couponMessage = document.getElementById("couponMessage");
+const couponDiscountDisplay = document.getElementById("couponDiscount");
+
 async function renderCheckout() {
     if (!checkoutItems) return;
 
@@ -1155,7 +1244,9 @@ async function renderCheckout() {
 
         if (checkoutForm) {
             checkoutForm.querySelectorAll("input, textarea, button")
-                .forEach(element => element.disabled = true);
+                .forEach(element => {
+                    element.disabled = true;
+                });
         }
 
         return;
@@ -1175,8 +1266,8 @@ async function renderCheckout() {
     const unavailable = [];
 
     cart.forEach(item => {
-        const latestProduct = data.find(
-            product => String(product.id) === String(item.id)
+        const latestProduct = data.find(product =>
+            String(product.id) === String(item.id)
         );
 
         const availableStock = latestProduct && latestProduct.is_active
@@ -1196,8 +1287,12 @@ async function renderCheckout() {
             </p>
         `;
 
-        if (checkoutForm) {
-            checkoutForm.querySelector('button[type="submit"]').disabled = true;
+        const submitButton = checkoutForm?.querySelector(
+            'button[type="submit"]'
+        );
+
+        if (submitButton) {
+            submitButton.disabled = true;
         }
 
         return;
@@ -1208,7 +1303,16 @@ async function renderCheckout() {
         row.className = "checkout-item";
 
         row.innerHTML = `
-            <span>${escapeHTML(item.name)} × ${item.quantity}</span>
+            <span>
+                ${escapeHTML(item.name)}
+                ${
+                    item.selected_color?.name
+                        ? ` - ${escapeHTML(item.selected_color.name)}`
+                        : ""
+                }
+                × ${item.quantity}
+            </span>
+
             <strong>${formatPrice(item.price * item.quantity)}</strong>
         `;
 
@@ -1229,26 +1333,39 @@ async function renderCheckout() {
     if (couponDiscountDisplay) {
         couponDiscountDisplay.textContent = formatPrice(discount);
     }
+
+    const submitButton = checkoutForm?.querySelector(
+        'button[type="submit"]'
+    );
+
+    if (submitButton) {
+        submitButton.disabled = false;
+    }
 }
 
-
+// ==========================================
 // COUPON APPLICATION
-let appliedCoupon = null;
-
-const couponCodeInput = document.getElementById("couponCodeInput");
-const applyCouponButton = document.getElementById("applyCouponButton");
-const couponMessage = document.getElementById("couponMessage");
-const couponDiscountDisplay = document.getElementById("couponDiscount");
+// ==========================================
 
 if (applyCouponButton) {
     applyCouponButton.addEventListener("click", async () => {
-        const code = couponCodeInput.value.trim().toUpperCase();
+        const code = couponCodeInput?.value.trim().toUpperCase();
 
         if (!code) {
-            couponMessage.textContent = "Please enter a coupon code.";
+            if (couponMessage) {
+                couponMessage.textContent = "Please enter a coupon code.";
+            }
+
             appliedCoupon = null;
-            couponDiscountDisplay.textContent = "₹0";
-            checkoutTotal.textContent = formatPrice(getSubtotal());
+
+            if (couponDiscountDisplay) {
+                couponDiscountDisplay.textContent = "₹0";
+            }
+
+            if (checkoutTotal) {
+                checkoutTotal.textContent = formatPrice(getSubtotal());
+            }
+
             return;
         }
 
@@ -1270,8 +1387,11 @@ if (applyCouponButton) {
             );
 
             if (error) throw error;
+
             if (!data || !data.success) {
-                throw new Error(data?.error || "Unable to verify coupon.");
+                throw new Error(
+                    data?.error || "Unable to verify coupon."
+                );
             }
 
             appliedCoupon = {
@@ -1279,33 +1399,56 @@ if (applyCouponButton) {
                 discount: Number(data.discountAmount)
             };
 
-            couponDiscountDisplay.textContent =
-                formatPrice(appliedCoupon.discount);
+            if (couponDiscountDisplay) {
+                couponDiscountDisplay.textContent =
+                    formatPrice(appliedCoupon.discount);
+            }
 
-            checkoutTotal.textContent = formatPrice(data.total);
+            if (checkoutTotal) {
+                checkoutTotal.textContent = formatPrice(data.total);
+            }
 
-            couponMessage.textContent = "Coupon applied successfully!";
+            if (couponMessage) {
+                couponMessage.textContent =
+                    "Coupon applied successfully!";
+            }
 
         } catch (error) {
             console.error("Coupon validation error:", error);
 
             appliedCoupon = null;
-            couponDiscountDisplay.textContent = "₹0";
-            checkoutTotal.textContent = formatPrice(getSubtotal());
 
-            let errorMessage = error.message || "Unable to apply coupon.";
+            if (couponDiscountDisplay) {
+                couponDiscountDisplay.textContent = "₹0";
+            }
+
+            if (checkoutTotal) {
+                checkoutTotal.textContent = formatPrice(getSubtotal());
+            }
+
+            let errorMessage =
+                error.message || "Unable to apply coupon.";
 
             if (error.context) {
                 try {
                     const responseData = await error.context.json();
-                    errorMessage = responseData.error || errorMessage;
+
+                    errorMessage =
+                        responseData.error || errorMessage;
+
                     console.error("Server response:", responseData);
+
                 } catch (parseError) {
-                    console.error("Could not read server response:", parseError);
+                    console.error(
+                        "Could not read server response:",
+                        parseError
+                    );
                 }
             }
 
-    couponMessage.textContent = errorMessage;
+            if (couponMessage) {
+                couponMessage.textContent = errorMessage;
+            }
 
         } finally {
             applyCouponButton.disabled = false;
@@ -1329,11 +1472,20 @@ if (checkoutForm) {
             return;
         }
 
-        const name = document.getElementById("customerName").value.trim();
-        const phone = document.getElementById("customerPhone").value.trim();
-        const address = document.getElementById("customerAddress").value.trim();
-        const city = document.getElementById("customerCity").value.trim();
-        const pincode = document.getElementById("customerPincode").value.trim();
+        const name =
+            document.getElementById("customerName").value.trim();
+
+        const phone =
+            document.getElementById("customerPhone").value.trim();
+
+        const address =
+            document.getElementById("customerAddress").value.trim();
+
+        const city =
+            document.getElementById("customerCity").value.trim();
+
+        const pincode =
+            document.getElementById("customerPincode").value.trim();
 
         if (!/^[6-9]\d{9}$/.test(phone)) {
             alert("Please enter a valid 10-digit Indian mobile number.");
@@ -1345,12 +1497,14 @@ if (checkoutForm) {
             return;
         }
 
-        if (!supabaseClient) {
+        if (
+            typeof supabaseClient === "undefined" ||
+            !supabaseClient
+        ) {
             alert("Database connection is unavailable.");
             return;
         }
 
-        
         const subtotal = getSubtotal();
 
         const discountAmount = appliedCoupon
@@ -1372,13 +1526,14 @@ if (checkoutForm) {
             status: "Pending"
         };
 
-
         const submitButton = checkoutForm.querySelector(
             'button[type="submit"]'
         );
 
-        submitButton.disabled = true;
-        submitButton.textContent = "SUBMITTING ORDER...";
+        if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.textContent = "SUBMITTING ORDER...";
+        }
 
         if (status) {
             status.textContent = "Submitting your order...";
@@ -1391,8 +1546,11 @@ if (checkoutForm) {
                     body: orderData
                 }
             );
+
             if (error) {
-                let message = error.message || "Order submission failed. Please try again.";
+                let message =
+                    error.message ||
+                    "Order submission failed. Please try again.";
 
                 try {
                     const responseBody = await error.context.json();
@@ -1406,6 +1564,7 @@ if (checkoutForm) {
 
                 throw new Error(message);
             }
+
             localStorage.removeItem("adoraPendingOrder");
 
             if (status) {
@@ -1425,11 +1584,16 @@ if (checkoutForm) {
                     "Unable to submit your order: " + error.message;
             }
 
-            alert(error.message || "Order submission failed. Please try again.");
+            alert(
+                error.message ||
+                "Order submission failed. Please try again."
+            );
 
         } finally {
-            submitButton.disabled = false;
-            submitButton.textContent = "PREPARE MY ORDER";
+            if (submitButton) {
+                submitButton.disabled = false;
+                submitButton.textContent = "PREPARE MY ORDER";
+            }
         }
     });
 }

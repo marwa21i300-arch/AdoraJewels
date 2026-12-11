@@ -4,7 +4,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Shop Collection | Adora Jewels</title>
 
     <link rel="stylesheet" href="style.css">
@@ -17,30 +16,28 @@
         Little things, lovely moments ✨
     </div>
 
-    
-<header class="main-header">
+    <header class="main-header">
 
-    <button class="back-button" onclick="history.back()" type="button">
-        ← Back
-    </button>
+        <button class="back-button" onclick="history.back()" type="button">
+            ← Back
+        </button>
 
-    <a href="index.html" class="logo">
-        ADORA <span>JEWELS</span>
-    </a>
+        <a href="index.html" class="logo">
+            ADORA <span>JEWELS</span>
+        </a>
 
-    <nav class="main-nav">
-        <a href="index.html">Home</a>
-        <a href="index.html#shop">Shop</a>
-        <a href="index.html#about">About</a>
-        <a href="index.html#contact">Contact</a>
-    </nav>
+        <nav class="main-nav">
+            <a href="index.html">Home</a>
+            <a href="index.html#shop">Shop</a>
+            <a href="index.html#about">About</a>
+            <a href="index.html#contact">Contact</a>
+        </nav>
 
-    <button id="categoryCartButton" class="cart-button" type="button">
-        🛒 <span id="categoryCartCount">0</span>
-    </button>
+        <button id="cartButton" class="cart-button" type="button">
+            🛒 <span id="cartCount">0</span>
+        </button>
 
-</header>
-
+    </header>
 
     <main class="category-page">
 
@@ -53,19 +50,15 @@
         <section class="category-heading">
             <p class="eyebrow">EXPLORE ADORA</p>
             <h1 id="categoryTitle">Our Collection</h1>
-            <p id="categoryDescription">
-                Discover something lovely.
-            </p>
+            <p id="categoryDescription">Discover something lovely.</p>
         </section>
 
         <section class="category-shopping">
 
             <div class="category-toolbar">
-
                 <p id="categoryProductCount">Loading products...</p>
 
                 <div class="category-toolbar-actions">
-
                     <label for="sortProducts">Sort by:</label>
 
                     <select id="sortProducts">
@@ -74,28 +67,17 @@
                         <option value="high-low">Price: High to Low</option>
                     </select>
 
-                    <button
-                        type="button"
-                        id="openFilters"
-                        class="filter-toggle"
-                        aria-label="Open filters"
-                    >
-                        <span>☷</span>
-                        Filter
+                    <button type="button" id="openFilters"
+                        class="filter-toggle" aria-label="Open filters">
+                        <span>☷</span> Filter
                     </button>
-
                 </div>
-
             </div>
 
             <div class="category-layout">
-
                 <div class="category-results">
 
-                    <div
-                        id="categoryProductGrid"
-                        class="product-grid"
-                    ></div>
+                    <div id="categoryProductGrid" class="product-grid"></div>
 
                     <div id="categoryEmptyState" hidden>
                         <h2>No products found</h2>
@@ -110,120 +92,70 @@
                     </div>
 
                 </div>
-
             </div>
 
         </section>
 
     </main>
 
-    <!-- FILTER BACKDROP -->
-
     <div id="filterBackdrop" class="filter-backdrop"></div>
 
-    <!-- SLIDE-OUT FILTER PANEL -->
-
-    <aside
-        id="categoryFilters"
-        class="category-filters"
-        aria-label="Product filters"
-        aria-hidden="true"
-    >
+    <aside id="categoryFilters" class="category-filters"
+        aria-label="Product filters" aria-hidden="true">
 
         <div class="filter-heading">
-
             <h3>Filters</h3>
 
-            <button
-                type="button"
-                id="closeFilters"
-                class="close-filters"
-                aria-label="Close filters"
-            >
+            <button type="button" id="closeFilters"
+                class="close-filters" aria-label="Close filters">
                 ×
             </button>
-
         </div>
 
         <div class="filter-group">
-
             <h4>Price Range</h4>
 
             <div class="price-inputs">
+                <input type="number" id="minPrice"
+                    placeholder="Min ₹" min="0">
 
-                <input
-                    type="number"
-                    id="minPrice"
-                    placeholder="Min ₹"
-                    min="0"
-                >
-
-                <input
-                    type="number"
-                    id="maxPrice"
-                    placeholder="Max ₹"
-                    min="0"
-                >
-
+                <input type="number" id="maxPrice"
+                    placeholder="Max ₹" min="0">
             </div>
-
         </div>
 
         <div class="filter-group">
-
             <h4>Availability</h4>
 
             <label class="stock-filter">
-
-                <input
-                    type="checkbox"
-                    id="inStockOnly"
-                >
-
+                <input type="checkbox" id="inStockOnly">
                 In Stock Only
-
             </label>
-
         </div>
 
         <div class="filter-actions">
-
-            <button
-                type="button"
-                id="clearFilters"
-                class="clear-filter-button"
-            >
+            <button type="button" id="clearFilters"
+                class="clear-filter-button">
                 Clear All
             </button>
 
-            <button
-                type="button"
-                id="closeFiltersApply"
-                class="apply-filter-button"
-            >
+            <button type="button" id="closeFiltersApply"
+                class="apply-filter-button">
                 Done
             </button>
-
         </div>
 
     </aside>
 
     <footer class="main-footer">
-
-        <a href="index.html" class="footer-logo">
-            ADORA JEWELS
-        </a>
-
+        <a href="index.html" class="footer-logo">ADORA JEWELS</a>
         <p>Little things, lovely moments.</p>
-
-        <p class="copyright">
-            © 2026 Adora Jewels. All rights reserved.
-        </p>
-
+        <p class="copyright">© 2026 Adora Jewels. All rights reserved.</p>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="supabase.js"></script>
+    <script src="script.js"></script>
     <script src="category.js"></script>
 
     <script>
@@ -256,9 +188,7 @@
         filterBackdrop.addEventListener("click", closeFilterPanel);
 
         document.addEventListener("keydown", function(event) {
-            if (event.key === "Escape") {
-                closeFilterPanel();
-            }
+            if (event.key === "Escape") closeFilterPanel();
         });
     </script>
 

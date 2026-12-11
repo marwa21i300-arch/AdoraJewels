@@ -1,3 +1,4 @@
+
 "use strict";
 
 const productDetails = document.getElementById("productDetails");
@@ -6,6 +7,7 @@ const cartCount = document.getElementById("cartCount");
 
 let currentProduct = null;
 let selectedQuantity = 1;
+let currentSelectedColor = null;
 
 const params = new URLSearchParams(window.location.search);
 const productId = params.get("id");
@@ -33,11 +35,33 @@ function formatPrice(price) {
 
 function getCart() {
     try {
-        const cart = JSON.parse(localStorage.getItem("adoraCart") || "[]");
-        return Array.isArray(cart) ? cart : [];
+        const storedCart = JSON.parse(
+            localStorage.getItem("adoraCart") || "[]"
+        );
+
+        return Array.isArray(storedCart) ? storedCart : [];
     } catch {
         return [];
     }
+}
+
+function saveProductPageCart(updatedCart) {
+    if (typeof cart !== "undefined") {
+        cart = updatedCart;
+    }
+
+    localStorage.setItem("adoraCart", JSON.stringify(updatedCart));
+
+    if (typeof saveCart === "function") {
+        saveCart();
+    }
+
+    if (typeof renderCart === "function") {
+        renderCart();
+    }
+
+    updateCartCount();
+    updateAddButton();
 }
 
 function getProductImages(product) {
@@ -77,17 +101,16 @@ function getSpecifications(product) {
     }
 
     const possibleFields = [
-        "material",
-        "metal",
-        "colour",
-        "color",
-        "size",
-        "weight",
-        "finish"
+        "material", "metal", "colour", "color",
+        "size", "weight", "finish"
     ];
 
     return possibleFields
-        .filter(key => product[key] !== undefined && product[key] !== null && product[key] !== "")
+        .filter(key =>
+            product[key] !== undefined &&
+            product[key] !== null &&
+            product[key] !== ""
+        )
         .map(key => `
             <div class="specification-row">
                 <span>${escapeHTML(key)}</span>
@@ -102,14 +125,94 @@ function getSpecifications(product) {
 // ==========================================
 
 function updateCartCount() {
-    const cart = getCart();
+    const storedCart = getCart();
 
     if (cartCount) {
-        cartCount.textContent = cart.reduce(
+        cartCount.textContent = storedCart.reduce(
             (total, item) => total + Number(item.quantity || 0),
             0
         );
     }
+}
+
+// ==========================================
+// CHECK CART STATUS
+// ==========================================
+
+function isCurrentSelectionInCart() {
+    if (!currentProduct) return false;
+
+    return getCart().some(item =>
+        String(item.id) === String(currentProduct.id) &&
+        String(item.selected_color?.name || "") ===
+        String(currentSelectedColor?.name || "")
+    );
+}
+
+function updateAddButton() {
+    const addButton = document.getElementById("addToBagButton");
+
+    if (!addButton || !currentProduct) return;
+
+    if (currentProduct.stock <= 0) {
+        addButton.textContent = "OUT OF STOCK";
+        addButton.disabled = true;
+        addButton.dataset.action = "unavailable";
+        return;
+    }
+
+    if (isCurrentSelectionInCart()) {
+        addButton.textContent = "VIEW CART";
+        addButton.disabled = false;
+        addButton.dataset.action = "view-cart";
+    } else {
+        addButton.textContent = "ADD TO BAG";
+        addButton.disabled = false;
+        addButton.dataset.action = "add";
+    }
+}
+
+// ==========================================
+// WATCH FOR CART CHANGES
+// ==========================================
+
+// Detect changes made by the shared cart popup.
+window.addEventListener("storage", event => {
+    if (event.key === "adoraCart") {
+        updateCartCount();
+        updateAddButton();
+    }
+});
+
+// Detect changes made on this page by script.js.
+document.addEventListener("click", () => {
+    setTimeout(() => {
+        updateCartCount();
+        updateAddButton();
+    }, 100);
+});
+
+// Keep the button correct when the page becomes visible again.
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+        updateCartCount();
+        updateAddButton();
+    }
+});
+
+// ==========================================
+// OPEN SHARED SHOPPING BAG
+// ==========================================
+
+function openShoppingBag() {
+    const cartButton = document.getElementById("cartButton");
+
+    if (cartButton) {
+        cartButton.click();
+        return;
+    }
+
+    window.location.href = "index.html";
 }
 
 // ==========================================
@@ -174,22 +277,15 @@ function displayProduct(product) {
 
     const colorVariants = Array.isArray(product.color_variants)
         ? product.color_variants.filter(
-            variant => variant &&
-                variant.name &&
-                variant.image_url
+            variant => variant && variant.name && variant.image_url
         )
         : [];
 
-    let selectedColor = colorVariants[0] || null;
-
-    const mainImage = selectedColor
-        ? selectedColor.image_url
-        : (productImages[0] || "");
+    currentSelectedColor = colorVariants[0] || null;
 
     const priceHTML = `
         <div class="product-detail-pricing">
             <h2 class="product-detail-price">${formatPrice(price)}</h2>
-
             ${
                 mrp > price
                     ? `
@@ -200,8 +296,6 @@ function displayProduct(product) {
             }
         </div>
     `;
-
-    const specifications = getSpecifications(product);
 
     const description = product.description ||
         "A lovely find from Adora Jewels.";
@@ -215,226 +309,191 @@ function displayProduct(product) {
         product.return_policy ||
         "Please contact Adora Jewels if you have questions about this product or our store policies.";
 
-    // ======================================
-    // PRODUCT HTML
-    // ======================================
-
-    
-productDetails.innerHTML = `
-    <div class="product-detail-layout">
-
-        <!-- LEFT: PRODUCT IMAGE GALLERY -->
-
-        <div class="product-detail-gallery">
-            <div class="product-image-grid">
-                ${
-                    productImages.length > 0
-                        ? productImages.slice(0, 4).map((image, index) => `
-                            <button
-                                type="button"
-                                class="product-gallery-tile ${
-                                    index === 0 && !selectedColor ? "active" : ""
-                                }"
-                                data-gallery-image="${index}"
-                                aria-label="View product image ${index + 1}"
-                            >
-                                <img
-                                    src="${escapeHTML(
-                                        index === 0 && selectedColor
-                                            ? selectedColor.image_url
-                                            : image
-                                    )}"
-                                    alt="${escapeHTML(product.name)} - Image ${index + 1}"
-                                    loading="${index === 0 ? "eager" : "lazy"}"
+    productDetails.innerHTML = `
+        <div class="product-detail-layout">
+            <div class="product-detail-gallery">
+                <div class="product-image-grid">
+                    ${
+                        productImages.length > 0
+                            ? productImages.slice(0, 4).map((image, index) => `
+                                <button
+                                    type="button"
+                                    class="product-gallery-tile ${
+                                        index === 0 && !currentSelectedColor ? "active" : ""
+                                    }"
+                                    data-gallery-image="${index}"
+                                    aria-label="View product image ${index + 1}"
                                 >
-                            </button>
-                        `).join("")
-                        : `
-                            <div class="no-product-image">
-                                Image coming soon
-                            </div>
-                        `
-                }
-            </div>
-        </div>
-
-        <!-- RIGHT: PRODUCT INFORMATION -->
-
-        <div class="product-detail-info">
-
-            <p class="product-category">
-                ${escapeHTML(product.subcategory || product.category || "")}
-            </p>
-
-            <h1>${escapeHTML(product.name)}</h1>
-
-            ${priceHTML}
-
-            <!-- COLOUR OPTIONS -->
-
-            ${
-                colorVariants.length > 0
-                    ? `
-                        <div class="product-color-section">
-                            <p>
-                                Select Colour:
-                                <strong id="selectedColorName">
-                                    ${escapeHTML(selectedColor.name)}
-                                </strong>
-                            </p>
-
-                            <div class="product-color-options">
-                                ${colorVariants.map((variant, index) => {
-                                    const safeHex = /^#[0-9a-fA-F]{3,8}$/.test(variant.hex || "")
-                                        ? variant.hex
-                                        : "#D8C7B5";
-
-                                    return `
-                                        <button
-                                            type="button"
-                                            class="product-color-option ${
-                                                index === 0 ? "active" : ""
-                                            }"
-                                            data-color-index="${index}"
-                                            style="--variant-color: ${safeHex}"
-                                            aria-label="${escapeHTML(variant.name)}"
-                                            aria-pressed="${index === 0}"
-                                            title="${escapeHTML(variant.name)}"
-                                        ></button>
-                                    `;
-                                }).join("")}
-                            </div>
-                        </div>
-                    `
-                    : ""
-            }
-
-            <!-- STOCK -->
-
-            <p class="product-stock ${
-                isAvailable ? "in-stock" : "out-of-stock"
-            }">
-                ${
-                    product.stock === 0
-                        ? "Out of Stock"
-                        : product.stock <= 3
-                            ? `Only ${product.stock} left`
-                            : "In Stock"
-                }
-            </p>
-
-            <!-- QUANTITY -->
-
-            <div class="product-quantity-section">
-                <p>Quantity</p>
-
-                <div class="quantity-control">
-                    <button
-                        type="button"
-                        id="decreaseQuantity"
-                        aria-label="Decrease quantity"
-                        ${!isAvailable ? "disabled" : ""}
-                    >−</button>
-
-                    <span id="productQuantity">1</span>
-
-                    <button
-                        type="button"
-                        id="increaseQuantity"
-                        aria-label="Increase quantity"
-                        ${!isAvailable ? "disabled" : ""}
-                    >+</button>
+                                    <img
+                                        src="${escapeHTML(
+                                            index === 0 && currentSelectedColor
+                                                ? currentSelectedColor.image_url
+                                                : image
+                                        )}"
+                                        alt="${escapeHTML(product.name)} - Image ${index + 1}"
+                                        loading="${index === 0 ? "eager" : "lazy"}"
+                                    >
+                                </button>
+                            `).join("")
+                            : `<div class="no-product-image">Image coming soon</div>`
+                    }
                 </div>
             </div>
 
-            <!-- ADD TO BAG -->
+            <div class="product-detail-info">
+                <p class="product-category">
+                    ${escapeHTML(product.subcategory || product.category || "")}
+                </p>
 
-            <button
-                type="button"
-                id="addToBagButton"
-                ${!isAvailable ? "disabled" : ""}
-            >
-                ${isAvailable ? "ADD TO BAG" : "OUT OF STOCK"}
-            </button>
+                <h1>${escapeHTML(product.name)}</h1>
 
-            <p id="cartMessage" aria-live="polite"></p>
+                ${priceHTML}
 
-        </div>
-    </div>
-
-    <!-- PRODUCT INFORMATION DROPDOWNS -->
-
-    <section class="product-accordion">
-
-        <details class="product-accordion-item" open>
-            <summary>Description</summary>
-            <div class="product-accordion-content">
-                <p>${escapeHTML(description)}</p>
                 ${
-                    product.sku
-                        ? `<p class="product-sku">SKU: ${escapeHTML(product.sku)}</p>`
+                    colorVariants.length > 0
+                        ? `
+                            <div class="product-color-section">
+                                <p>
+                                    Select Colour:
+                                    <strong id="selectedColorName">
+                                        ${escapeHTML(currentSelectedColor.name)}
+                                    </strong>
+                                </p>
+
+                                <div class="product-color-options">
+                                    ${colorVariants.map((variant, index) => {
+                                        const safeHex = /^#[0-9a-fA-F]{3,8}$/.test(variant.hex || "")
+                                            ? variant.hex
+                                            : "#D8C7B5";
+
+                                        return `
+                                            <button
+                                                type="button"
+                                                class="product-color-option ${
+                                                    index === 0 ? "active" : ""
+                                                }"
+                                                data-color-index="${index}"
+                                                style="--variant-color: ${safeHex}"
+                                                aria-label="${escapeHTML(variant.name)}"
+                                                aria-pressed="${index === 0}"
+                                                title="${escapeHTML(variant.name)}"
+                                            ></button>
+                                        `;
+                                    }).join("")}
+                                </div>
+                            </div>
+                        `
                         : ""
                 }
+
+                <p class="product-stock ${
+                    isAvailable ? "in-stock" : "out-of-stock"
+                }">
+                    ${
+                        product.stock === 0
+                            ? "Out of Stock"
+                            : product.stock <= 3
+                                ? `Only ${product.stock} left`
+                                : "In Stock"
+                    }
+                </p>
+
+                <div class="product-quantity-section">
+                    <p>Quantity</p>
+
+                    <div class="quantity-control">
+                        <button
+                            type="button"
+                            id="decreaseQuantity"
+                            aria-label="Decrease quantity"
+                            ${!isAvailable ? "disabled" : ""}
+                        >−</button>
+
+                        <span id="productQuantity">1</span>
+
+                        <button
+                            type="button"
+                            id="increaseQuantity"
+                            aria-label="Increase quantity"
+                            ${!isAvailable ? "disabled" : ""}
+                        >+</button>
+                    </div>
+                </div>
+
+                <button
+                    type="button"
+                    id="addToBagButton"
+                    ${!isAvailable ? "disabled" : ""}
+                >
+                    ${isAvailable ? "ADD TO BAG" : "OUT OF STOCK"}
+                </button>
+
+                <p id="cartMessage" aria-live="polite"></p>
             </div>
-        </details>
-
-        <details class="product-accordion-item">
-    <summary>Specifications</summary>
-
-    <div class="product-accordion-content">
-
-        <div class="specification-row">
-            <span>Base Material</span>
-            <strong>Stainless Steel</strong>
         </div>
 
-        <div class="specification-row">
-            <span>Finish</span>
-            <strong>Gold </strong>
-        </div>
+        <section class="product-accordion">
+            <details class="product-accordion-item" open>
+                <summary>Description</summary>
+                <div class="product-accordion-content">
+                    <p>${escapeHTML(description)}</p>
+                    ${
+                        product.sku
+                            ? `<p class="product-sku">SKU: ${escapeHTML(product.sku)}</p>`
+                            : ""
+                    }
+                </div>
+            </details>
 
-        <div class="specification-row">
-            <span>Feature</span>
-            <strong>Anti-Tarnish</strong>
-        </div>
+            <details class="product-accordion-item">
+                <summary>Specifications</summary>
+                <div class="product-accordion-content">
+                    <div class="specification-row">
+                        <span>Base Material</span>
+                        <strong>Stainless Steel</strong>
+                    </div>
+                    <div class="specification-row">
+                        <span>Finish</span>
+                        <strong>Gold</strong>
+                    </div>
+                    <div class="specification-row">
+                        <span>Feature</span>
+                        <strong>Anti-Tarnish</strong>
+                    </div>
+                    <div class="specification-row">
+                        <span>Care Instructions</span>
+                        <strong>Avoid perfumes, chemicals and moisture</strong>
+                    </div>
+                    <div class="specification-row">
+                        <span>Storage</span>
+                        <strong>Store in a cool, dry place</strong>
+                    </div>
+                </div>
+            </details>
 
-        <div class="specification-row">
-            <span>Care Instructions</span>
-            <strong>Avoid perfumes, chemicals and moisture</strong>
-        </div>
+            <details class="product-accordion-item">
+                <summary>Supplier Information</summary>
+                <div class="product-accordion-content">
+                    <p>${escapeHTML(supplierInformation)}</p>
+                </div>
+            </details>
 
-        <div class="specification-row">
-            <span>Storage</span>
-            <strong>Store in a cool, dry place</strong>
-        </div>
+            <details class="product-accordion-item">
+                <summary>Return Policy</summary>
+                <div class="product-accordion-content">
+                    <p>${escapeHTML(returnPolicy)}</p>
+                </div>
+            </details>
+        </section>
+    `;
 
-    </div>
-</details>
-
-        <details class="product-accordion-item">
-            <summary>Supplier Information</summary>
-            <div class="product-accordion-content">
-                <p>${escapeHTML(supplierInformation)}</p>
-            </div>
-        </details>
-
-        <details class="product-accordion-item">
-            <summary>Return Policy</summary>
-            <div class="product-accordion-content">
-                <p>${escapeHTML(returnPolicy)}</p>
-            </div>
-        </details>
-
-    </section>
-`;
-
-
-    // ======================================
-    // GALLERY IMAGE SELECTION
-    // ======================================
-
+    // GALLERY
     const galleryButtons = productDetails.querySelectorAll(
         "[data-gallery-image]"
+    );
+
+    const colorButtons = productDetails.querySelectorAll(
+        "[data-color-index]"
     );
 
     galleryButtons.forEach(button => {
@@ -444,41 +503,27 @@ productDetails.innerHTML = `
 
             if (!image) return;
 
-            selectedColor = null;
+            currentSelectedColor = null;
 
-            galleryButtons.forEach(tile => {
-                tile.classList.remove("active");
-            });
-
+            galleryButtons.forEach(tile => tile.classList.remove("active"));
             this.classList.add("active");
 
             const imageElement = this.querySelector("img");
-
-            if (imageElement) {
-                imageElement.src = image;
-            }
+            if (imageElement) imageElement.src = image;
 
             const colorName = document.getElementById("selectedColorName");
-
-            if (colorName) {
-                colorName.textContent = "Not selected";
-            }
+            if (colorName) colorName.textContent = "Not selected";
 
             colorButtons.forEach(button => {
                 button.classList.remove("active");
                 button.setAttribute("aria-pressed", "false");
             });
+
+            updateAddButton();
         });
     });
 
-    // ======================================
     // COLOUR SELECTION
-    // ======================================
-
-    const colorButtons = productDetails.querySelectorAll(
-        "[data-color-index]"
-    );
-
     colorButtons.forEach(button => {
         button.addEventListener("click", function () {
             const index = Number(this.dataset.colorIndex);
@@ -486,22 +531,16 @@ productDetails.innerHTML = `
 
             if (!variant) return;
 
-            selectedColor = variant;
+            currentSelectedColor = variant;
 
             const colorName = document.getElementById("selectedColorName");
-
-            if (colorName) {
-                colorName.textContent = variant.name;
-            }
+            if (colorName) colorName.textContent = variant.name;
 
             colorButtons.forEach(colorButton => {
                 const active = colorButton === this;
-
                 colorButton.classList.toggle("active", active);
                 colorButton.setAttribute("aria-pressed", String(active));
             });
-
-            // Show the selected variant image in the first gallery tile.
 
             const firstGalleryImage = productDetails.querySelector(
                 ".product-gallery-tile img"
@@ -511,29 +550,19 @@ productDetails.innerHTML = `
                 firstGalleryImage.src = variant.image_url;
             }
 
-            galleryButtons.forEach(tile => {
-                tile.classList.remove("active");
-            });
+            galleryButtons.forEach(tile => tile.classList.remove("active"));
+
+            updateAddButton();
         });
     });
 
-    // ======================================
-    // QUANTITY CONTROLS
-    // ======================================
-
+    // QUANTITY
     selectedQuantity = 1;
 
-    const quantityDisplay =
-        document.getElementById("productQuantity");
-
-    const decreaseButton =
-        document.getElementById("decreaseQuantity");
-
-    const increaseButton =
-        document.getElementById("increaseQuantity");
-
-    const addButton =
-        document.getElementById("addToBagButton");
+    const quantityDisplay = document.getElementById("productQuantity");
+    const decreaseButton = document.getElementById("decreaseQuantity");
+    const increaseButton = document.getElementById("increaseQuantity");
+    const addButton = document.getElementById("addToBagButton");
 
     if (decreaseButton && quantityDisplay) {
         decreaseButton.addEventListener("click", () => {
@@ -553,11 +582,19 @@ productDetails.innerHTML = `
         });
     }
 
+    // ADD TO BAG / VIEW CART
     if (addButton) {
         addButton.addEventListener("click", () => {
-            addToCart(product, selectedQuantity, selectedColor);
+            if (addButton.dataset.action === "view-cart") {
+                openShoppingBag();
+                return;
+            }
+
+            addToCart(product, selectedQuantity, currentSelectedColor);
         });
     }
+
+    updateAddButton();
 }
 
 // ==========================================
@@ -565,35 +602,43 @@ productDetails.innerHTML = `
 // ==========================================
 
 function addToCart(product, quantity, selectedColor = null) {
-    const cart = getCart();
+    const updatedCart = getCart();
 
-    const existingItem = cart.find(item =>
+    const requestedQuantity = Math.max(1, Number(quantity) || 1);
+    const availableStock = Math.max(0, Number(product.stock) || 0);
+
+    const existingItem = updatedCart.find(item =>
         String(item.id) === String(product.id) &&
         String(item.selected_color?.name || "") ===
         String(selectedColor?.name || "")
     );
 
     const alreadyInCart = existingItem
-        ? Number(existingItem.quantity || 0)
+        ? Math.max(0, Number(existingItem.quantity) || 0)
         : 0;
 
-    if (alreadyInCart + quantity > product.stock) {
-        const cartMessage = document.getElementById("cartMessage");
+    if (availableStock === 0) {
+        showCartMessage("Sorry, this product is out of stock.");
+        return;
+    }
 
-        if (cartMessage) {
-            cartMessage.textContent =
-                `Only ${product.stock - alreadyInCart} more available.`;
-        }
+    if (alreadyInCart + requestedQuantity > availableStock) {
+        const remainingStock = Math.max(0, availableStock - alreadyInCart);
+
+        showCartMessage(
+            remainingStock === 0
+                ? "You've reached the maximum available stock."
+                : `Only ${remainingStock} more available.`
+        );
 
         return;
     }
 
     if (existingItem) {
-        existingItem.quantity = alreadyInCart + quantity;
+        existingItem.quantity = alreadyInCart + requestedQuantity;
     } else {
-        cart.push({
+        updatedCart.push({
             ...product,
-
             selected_color: selectedColor
                 ? {
                     name: selectedColor.name,
@@ -601,20 +646,20 @@ function addToCart(product, quantity, selectedColor = null) {
                     image_url: selectedColor.image_url
                 }
                 : null,
-
-            quantity
+            quantity: requestedQuantity
         });
     }
 
-    localStorage.setItem("adoraCart", JSON.stringify(cart));
+    saveProductPageCart(updatedCart);
+    showCartMessage("Added to your shopping bag!");
+    updateAddButton();
+}
 
-    updateCartCount();
-
+function showCartMessage(message) {
     const cartMessage = document.getElementById("cartMessage");
 
     if (cartMessage) {
-        cartMessage.textContent =
-            `${quantity} item${quantity > 1 ? "s" : ""} added to your bag!`;
+        cartMessage.textContent = message;
     }
 }
 
@@ -704,7 +749,6 @@ async function loadRelatedProducts(product) {
             class="related-product-card"
             aria-label="View ${escapeHTML(item.name)}"
         >
-
             <div class="related-product-image">
                 ${
                     item.image_url
@@ -720,15 +764,11 @@ async function loadRelatedProducts(product) {
             </div>
 
             <div class="related-product-info">
-
                 <h3>${escapeHTML(item.name)}</h3>
-
                 <span class="related-product-price">
                     ${formatPrice(item.price)}
                 </span>
-
             </div>
-
         </a>
     `).join("");
 }
