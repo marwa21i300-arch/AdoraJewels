@@ -316,8 +316,6 @@ function renderCategoryProducts() {
 
                 <h3>${escapeCategoryHTML(product.name)}</h3>
 
-                <p>${escapeCategoryHTML(product.description)}</p>
-
                 ${pricingHTML}
 
                 <span class="product-stock-label">

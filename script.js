@@ -1216,15 +1216,104 @@ async function renderCheckout() {
     });
 
     const subtotal = getSubtotal();
+    const discount = appliedCoupon ? appliedCoupon.discount : 0;
 
     if (checkoutSubtotal) {
         checkoutSubtotal.textContent = formatPrice(subtotal);
     }
 
     if (checkoutTotal) {
-        checkoutTotal.textContent = formatPrice(subtotal);
+        checkoutTotal.textContent = formatPrice(subtotal - discount);
+    }
+
+    if (couponDiscountDisplay) {
+        couponDiscountDisplay.textContent = formatPrice(discount);
     }
 }
+
+
+// COUPON APPLICATION
+let appliedCoupon = null;
+
+const couponCodeInput = document.getElementById("couponCodeInput");
+const applyCouponButton = document.getElementById("applyCouponButton");
+const couponMessage = document.getElementById("couponMessage");
+const couponDiscountDisplay = document.getElementById("couponDiscount");
+
+if (applyCouponButton) {
+    applyCouponButton.addEventListener("click", async () => {
+        const code = couponCodeInput.value.trim().toUpperCase();
+
+        if (!code) {
+            couponMessage.textContent = "Please enter a coupon code.";
+            appliedCoupon = null;
+            couponDiscountDisplay.textContent = "₹0";
+            checkoutTotal.textContent = formatPrice(getSubtotal());
+            return;
+        }
+
+        applyCouponButton.disabled = true;
+        applyCouponButton.textContent = "CHECKING...";
+
+        try {
+            const subtotal = getSubtotal();
+
+            const { data, error } = await supabaseClient.functions.invoke(
+                "swift-api",
+                {
+                    body: {
+                        action: "validate_coupon",
+                        coupon_code: code,
+                        subtotal: subtotal
+                    }
+                }
+            );
+
+            if (error) throw error;
+            if (!data || !data.success) {
+                throw new Error(data?.error || "Unable to verify coupon.");
+            }
+
+            appliedCoupon = {
+                code: data.couponCode,
+                discount: Number(data.discountAmount)
+            };
+
+            couponDiscountDisplay.textContent =
+                formatPrice(appliedCoupon.discount);
+
+            checkoutTotal.textContent = formatPrice(data.total);
+
+            couponMessage.textContent = "Coupon applied successfully!";
+
+        } catch (error) {
+            console.error("Coupon validation error:", error);
+
+            appliedCoupon = null;
+            couponDiscountDisplay.textContent = "₹0";
+            checkoutTotal.textContent = formatPrice(getSubtotal());
+
+            let errorMessage = error.message || "Unable to apply coupon.";
+
+            if (error.context) {
+                try {
+                    const responseData = await error.context.json();
+                    errorMessage = responseData.error || errorMessage;
+                    console.error("Server response:", responseData);
+                } catch (parseError) {
+                    console.error("Could not read server response:", parseError);
+                }
+            }
+
+    couponMessage.textContent = errorMessage;
+
+        } finally {
+            applyCouponButton.disabled = false;
+            applyCouponButton.textContent = "APPLY";
+        }
+    });
+}
+
 // ==========================================
 // CHECKOUT FORM
 // ==========================================
@@ -1261,7 +1350,12 @@ if (checkoutForm) {
             return;
         }
 
+        
         const subtotal = getSubtotal();
+
+        const discountAmount = appliedCoupon
+            ? appliedCoupon.discount
+            : 0;
 
         const orderData = {
             name: name,
@@ -1271,12 +1365,13 @@ if (checkoutForm) {
             customer_pin_code: pincode,
             items: cart,
             subtotal: subtotal,
-            coupon_code: null,
-            discount_amount: 0,
+            coupon_code: appliedCoupon ? appliedCoupon.code : null,
+            discount_amount: discountAmount,
             delivery_fee: 0,
-            total: subtotal,
+            total: subtotal - discountAmount,
             status: "Pending"
         };
+
 
         const submitButton = checkoutForm.querySelector(
             'button[type="submit"]'

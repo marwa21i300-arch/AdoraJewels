@@ -130,6 +130,30 @@
 
                 <div id="imagePreviewContainer" class="image-preview-container"></div>
 
+<!-- COLOUR VARIANTS -->
+<div class="color-variants-section">
+
+    <label>
+        <input type="checkbox" id="enableColorVariants">
+        This product has stone colour options
+    </label>
+
+    <div id="colorVariantsEditor" hidden>
+
+        <p>Add each available colour and its product photo.</p>
+
+        <div id="colorVariantsList"></div>
+
+        <button type="button" id="addColorVariantButton">
+            + Add Colour
+        </button>
+
+    </div>
+
+</div>
+<!-- END COLOUR VARIANTS -->
+
+
                 <label>
                     <input type="checkbox" id="productActive" checked>
                     Show this product in the store
@@ -295,10 +319,95 @@
 
         <!-- COUPONS -->
 
-        <section id="coupons" class="admin-section" hidden>
-            <h2>Manage Coupons</h2>
-            <p>Create and manage discount codes.</p>
-        </section>
+        
+<!-- COUPONS MANAGEMENT -->
+
+<section id="coupons" class="admin-section" hidden>
+
+    <h2>Manage Coupons</h2>
+    <p>Create and manage discount codes for your customers.</p>
+
+    <div class="coupon-management-box">
+
+        <h3 id="couponFormHeading">Create New Coupon</h3>
+
+        <form id="couponForm">
+
+            <input type="hidden" id="couponId">
+
+            <label for="couponCode">Coupon Code</label>
+            <input
+                type="text"
+                id="couponCode"
+                placeholder="Example: ADORA10"
+                required
+            >
+
+            <label for="couponDiscountType">Discount Type</label>
+            <select id="couponDiscountType" required>
+                <option value="percentage">Percentage (%)</option>
+                <option value="fixed">Fixed Amount (₹)</option>
+            </select>
+
+            <label for="couponDiscountValue">Discount Value</label>
+            <input
+                type="number"
+                id="couponDiscountValue"
+                min="0.01"
+                step="0.01"
+                placeholder="Example: 10"
+                required
+            >
+
+            <label for="couponMinimumOrder">Minimum Order Value (₹)</label>
+            <input
+                type="number"
+                id="couponMinimumOrder"
+                min="0"
+                step="0.01"
+                value="0"
+                required
+            >
+
+            <label for="couponExpiryDate">Expiry Date</label>
+            <input
+                type="date"
+                id="couponExpiryDate"
+            >
+
+            <label>
+                <input type="checkbox" id="couponActive" checked>
+                Activate this coupon
+            </label>
+
+            <button type="submit" id="saveCouponButton">
+                Create Coupon
+            </button>
+
+            <button type="button" id="cancelCouponEditButton" hidden>
+                Cancel Edit
+            </button>
+
+            <p id="couponMessage"></p>
+
+        </form>
+
+    </div>
+
+    <hr>
+
+    <h3>Your Coupons</h3>
+
+    <button type="button" id="refreshCouponsButton">
+        Refresh Coupons
+    </button>
+
+    <div id="couponList">
+        Loading coupons...
+    </div>
+
+</section>
+
 
 
         <!-- DELIVERY -->
@@ -325,7 +434,5 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../supabase.js"></script>
-<script src="dashboard.js"></script>
-
-</body>
+<script src="dashboard.js"></script></body>
 </html>

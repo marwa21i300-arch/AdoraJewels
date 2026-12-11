@@ -28,6 +28,13 @@ document.addEventListener("DOMContentLoaded", async function () {
     const imageHelp = document.getElementById("imageHelp");
     const saveProductButton = document.getElementById("saveProductButton");
     const cancelEditButton = document.getElementById("cancelEditButton");
+    // COLOUR VARIANT ELEMENTS
+    const enableColorVariants = document.getElementById("enableColorVariants");
+    const colorVariantsEditor = document.getElementById("colorVariantsEditor");
+    const colorVariantsList = document.getElementById("colorVariantsList");
+    const addColorVariantButton = document.getElementById("addColorVariantButton");
+
+    let colorVariants = [];
 
     const mainCategoryForm = document.getElementById("mainCategoryForm");
     const mainCategoryName = document.getElementById("mainCategoryName");
@@ -707,122 +714,270 @@ document.addEventListener("DOMContentLoaded", async function () {
 
     }
 
+        // ======================================
+    // COLOUR VARIANT EDITOR
+    // ======================================
+
+    function renderColorVariants() {
+
+        colorVariantsList.innerHTML = "";
+
+        colorVariants.forEach(function (variant, index) {
+
+            const row = document.createElement("div");
+            row.className = "color-variant-row";
+
+            row.innerHTML = `
+                <div>
+                    <label>Colour Name</label>
+                    <input
+                        type="text"
+                        class="variant-name"
+                        value="${variant.name || ""}"
+                        placeholder="Example: Black"
+                    >
+                </div>
+
+                <div>
+                    <label>Choose Colour</label>
+                    <input
+                        type="color"
+                        class="variant-hex"
+                        value="${variant.hex || "#000000"}"
+                    >
+                </div>
+
+                <div>
+                    <label>Variant Image</label>
+                    <input
+                        type="file"
+                        class="variant-image"
+                        accept="image/jpeg,image/png,image/webp"
+                    >
+                    <p class="variant-image-status">
+                        ${variant.image_url ? "Existing image available" : "No image selected"}
+                    </p>
+                </div>
+
+                <button type="button" class="remove-variant">
+                    Remove
+                </button>
+            `;
+
+            row.querySelector(".variant-name").addEventListener("input", function () {
+                colorVariants[index].name = this.value;
+            });
+
+            row.querySelector(".variant-hex").addEventListener("input", function () {
+                colorVariants[index].hex = this.value;
+            });
+
+            row.querySelector(".variant-image").addEventListener("change", function () {
+                colorVariants[index].file = this.files[0] || null;
+
+                row.querySelector(".variant-image-status").textContent =
+                    this.files[0]
+                        ? this.files[0].name
+                        : "No new image selected";
+            });
+
+            row.querySelector(".remove-variant").addEventListener("click", function () {
+                colorVariants.splice(index, 1);
+                renderColorVariants();
+            });
+
+            colorVariantsList.appendChild(row);
+
+        });
+
+    }
+
+    // Add colour option
+
+    addColorVariantButton.addEventListener("click", function () {
+
+        colorVariants.push({
+            name: "",
+            hex: "#000000",
+            image_url: "",
+            file: null
+        });
+
+        renderColorVariants();
+
+    });
+
+    // Show or hide colour editor
+
+    enableColorVariants.addEventListener("change", function () {
+
+        colorVariantsEditor.hidden = !this.checked;
+
+        if (!this.checked) {
+            colorVariants = [];
+            renderColorVariants();
+        }
+
+    });
+
 
     // ======================================
     // ADD / UPDATE PRODUCT
     // ======================================
 
-    productForm.addEventListener("submit", async function (event) {
+    
+productForm.addEventListener("submit", async function (event) {
 
-        event.preventDefault();
+    event.preventDefault();
 
-        saveProductButton.disabled = true;
-        showMessage(productMessage, "Saving product...");
+    saveProductButton.disabled = true;
+    showMessage(productMessage, "Saving product...");
 
-        try {
+    try {
 
-            const selectedCategory = productCategory.value;
-            const selectedSubcategory = productSubcategory.value;
+        const selectedCategory = productCategory.value;
+        const selectedSubcategory = productSubcategory.value;
 
-            if (!selectedCategory) {
-                throw new Error("Please select a category.");
-            }
+        if (!selectedCategory) {
+            throw new Error("Please select a category.");
+        }
 
+        const mrp = Number(productMRP.value);
+        const sellingPrice = Number(productPrice.value);
 
-            const uploadedImageURLs = await Promise.all(
-                selectedProductImages.map(file => uploadProductImage(file))
+        if (mrp <= 0 || sellingPrice <= 0 || sellingPrice > mrp) {
+            throw new Error(
+                "MRP must be greater than or equal to the selling price."
             );
+        }
 
-            const finalImageURLs = [
-                ...existingProductImages,
-                ...uploadedImageURLs
-            ];
+        // Prepare colour variants
+        let finalColorVariants = [];
 
-            const imageURL = finalImageURLs[0] || null;
-            const mrp = Number(productMRP.value);
-            const sellingPrice = Number(productPrice.value);
+        if (enableColorVariants.checked) {
 
-            if (mrp <= 0 || sellingPrice <= 0 || sellingPrice > mrp) {
-                showMessage(
-                    productMessage,
-                    "MRP must be greater than or equal to the selling price."
-                );
-                return;
-            }
-            
-            const productData = {
-                name: productName.value.trim(),
-                category: selectedCategory,
-                subcategory: selectedSubcategory || null,
-                description: productDescription.value.trim(),
-                mrp: mrp,
-                price: sellingPrice,
-                stock: Number(productStock.value),
-                image_url: imageURL,
-                image_urls: finalImageURLs,
-                is_active: productActive.checked
-            };
-
-            if (!productData.name) {
-                throw new Error("Please enter a product name.");
+            if (colorVariants.length === 0) {
+                throw new Error("Please add at least one colour option.");
             }
 
-            if (!Number.isFinite(productData.price) || productData.price < 0) {
-                throw new Error("Please enter a valid price.");
+            for (const variant of colorVariants) {
+
+                if (!variant.name.trim()) {
+                    throw new Error("Please enter a name for every colour.");
+                }
+
+                if (!variant.file && !variant.image_url) {
+                    throw new Error(
+                        "Please upload an image for " + variant.name + "."
+                    );
+                }
             }
 
-            if (!Number.isInteger(productData.stock) || productData.stock < 0) {
-                throw new Error("Please enter a valid stock quantity.");
-            }
+            finalColorVariants = await Promise.all(
+                colorVariants.map(async function (variant) {
 
-            let error;
+                    let imageURL = variant.image_url || "";
 
-            if (productId.value) {
+                    if (variant.file) {
+                        imageURL = await uploadProductImage(variant.file);
+                    }
 
-                const result = await supabaseClient
-                    .from("products")
-                    .update(productData)
-                    .eq("id", productId.value);
+                    return {
+                        name: variant.name.trim(),
+                        hex: variant.hex || "#000000",
+                        image_url: imageURL
+                    };
 
-                error = result.error;
-
-            } else {
-
-                const result = await supabaseClient
-                    .from("products")
-                    .insert(productData);
-
-                error = result.error;
-
-            }
-
-            if (error) {
-                throw new Error(error.message);
-            }
-
-            showMessage(
-                productMessage,
-                productId.value
-                    ? "Product updated successfully!"
-                    : "Product added successfully!"
+                })
             );
+        }
 
-            resetProductForm();
+        // Upload main product images
+        const uploadedImageURLs = await Promise.all(
+            selectedProductImages.map(file => uploadProductImage(file))
+        );
 
-            await loadProducts();
+        const finalImageURLs = [
+            ...existingProductImages,
+            ...uploadedImageURLs
+        ];
 
-        } catch (error) {
+        const imageURL = finalImageURLs[0] || null;
 
-            console.error("Product save error:", error);
-            showMessage(productMessage, error.message, true);
+        const productData = {
+            name: productName.value.trim(),
+            category: selectedCategory,
+            subcategory: selectedSubcategory || null,
+            description: productDescription.value.trim(),
+            mrp: mrp,
+            price: sellingPrice,
+            stock: Number(productStock.value),
+            image_url: imageURL,
+            image_urls: finalImageURLs,
+            color_variants: finalColorVariants,
+            is_active: productActive.checked
+        };
 
-        } finally {
+        if (!productData.name) {
+            throw new Error("Please enter a product name.");
+        }
 
-            saveProductButton.disabled = false;
+        if (!Number.isFinite(productData.price) || productData.price < 0) {
+            throw new Error("Please enter a valid price.");
+        }
+
+        if (!Number.isInteger(productData.stock) || productData.stock < 0) {
+            throw new Error("Please enter a valid stock quantity.");
+        }
+
+        let error;
+
+        if (productId.value) {
+
+            const result = await supabaseClient
+                .from("products")
+                .update(productData)
+                .eq("id", productId.value);
+
+            error = result.error;
+
+        } else {
+
+            const result = await supabaseClient
+                .from("products")
+                .insert(productData);
+
+            error = result.error;
 
         }
 
-    });
+        if (error) {
+            throw new Error(error.message);
+        }
+
+        showMessage(
+            productMessage,
+            productId.value
+                ? "Product updated successfully!"
+                : "Product added successfully!"
+        );
+
+        resetProductForm();
+
+        await loadProducts();
+
+    } catch (error) {
+
+        console.error("Product save error:", error);
+        showMessage(productMessage, error.message, true);
+
+    } finally {
+
+        saveProductButton.disabled = false;
+
+    }
+
+});
 
 
     // ======================================
@@ -847,20 +1002,14 @@ function resetProductForm() {
 
     productActive.checked = true;
 
+    // Reset colour variants
+    document.getElementById("enableColorVariants").checked = false;
+    document.getElementById("colorVariantsEditor").hidden = true;
+    document.getElementById("colorVariantsList").innerHTML = "";
+
     saveProductButton.textContent = "Add Product";
     cancelEditButton.hidden = true;
 }
-
-
-
-    cancelEditButton.addEventListener("click", function () {
-
-        resetProductForm();
-        showMessage(productMessage, "Edit cancelled.");
-
-    });
-
-
     // ======================================
     // LOAD PRODUCTS
     // ======================================
@@ -978,6 +1127,7 @@ function renderProductList() {
 
                 </div>
 
+
             </div>
         `;
 
@@ -1018,6 +1168,23 @@ console.log("PRODUCT LIST CLICKED", event.target);
             productMRP.value = product.mrp ?? product.price ?? "";
             productStock.value = product.stock ?? "";
             productActive.checked = product.is_active !== false;
+            // Restore saved colour variants
+colorVariants = Array.isArray(product.color_variants)
+    ? product.color_variants.map(function (variant) {
+        return {
+            name: variant.name || "",
+            hex: variant.hex || "#000000",
+            image_url: variant.image_url || "",
+            file: null
+        };
+    })
+    : [];
+
+enableColorVariants.checked = colorVariants.length > 0;
+
+colorVariantsEditor.hidden = !enableColorVariants.checked;
+
+renderColorVariants();
 
             
             productImage.value = "";
@@ -1256,10 +1423,371 @@ console.log("PRODUCT LIST CLICKED", event.target);
     });
 
     // ======================================
+    // COUPON MANAGEMENT
+    // ======================================
+
+    const couponForm = document.getElementById("couponForm");
+    const couponId = document.getElementById("couponId");
+    const couponCode = document.getElementById("couponCode");
+    const couponDiscountType = document.getElementById("couponDiscountType");
+    const couponDiscountValue = document.getElementById("couponDiscountValue");
+    const couponMinimumOrder = document.getElementById("couponMinimumOrder");
+    const couponExpiryDate = document.getElementById("couponExpiryDate");
+    const couponActive = document.getElementById("couponActive");
+    const couponMessage = document.getElementById("couponMessage");
+    const couponList = document.getElementById("couponList");
+    const couponFormHeading = document.getElementById("couponFormHeading");
+    const saveCouponButton = document.getElementById("saveCouponButton");
+    const cancelCouponEditButton = document.getElementById("cancelCouponEditButton");
+    const refreshCouponsButton = document.getElementById("refreshCouponsButton");
+
+    let coupons = [];
+
+    // LOAD COUPONS
+
+    async function loadCoupons() {
+
+        couponList.textContent = "Loading coupons...";
+
+        const { data, error } = await supabaseClient
+            .from("coupons")
+            .select("*")
+            .order("created_at", { ascending: false });
+
+        if (error) {
+            couponList.textContent =
+                "Unable to load coupons: " + error.message;
+            return;
+        }
+
+        coupons = data || [];
+        renderCoupons();
+    }
+
+
+    // DISPLAY COUPONS
+
+    function renderCoupons() {
+
+        if (coupons.length === 0) {
+            couponList.innerHTML = "<p>No coupons created yet.</p>";
+            return;
+        }
+
+        couponList.innerHTML = coupons.map(function (coupon) {
+
+            const discount = coupon.discount_type === "percentage"
+                ? Number(coupon.discount_value) + "% OFF"
+                : "₹" + Number(coupon.discount_value).toFixed(2) + " OFF";
+
+            const expiry = coupon.expiry_date
+                ? new Date(coupon.expiry_date).toLocaleDateString()
+                : "No expiry date";
+
+            return `
+                <div class="coupon-management-box">
+
+                    <h3>${escapeHTML(coupon.code)}</h3>
+
+                    <p><strong>Discount:</strong>
+                        ${escapeHTML(discount)}
+                    </p>
+
+                    <p><strong>Minimum Order:</strong>
+                        ₹${Number(coupon.minimum_order || 0).toFixed(2)}
+                    </p>
+
+                    <p><strong>Expiry:</strong>
+                        ${escapeHTML(expiry)}
+                    </p>
+
+                    <p>
+                        <strong>Status:</strong>
+                        ${coupon.is_active ? "Active" : "Inactive"}
+                    </p>
+
+                    <button type="button"
+                        data-edit-coupon="${escapeHTML(coupon.id)}">
+                        Edit
+                    </button>
+
+                    <button type="button"
+                        data-toggle-coupon="${escapeHTML(coupon.id)}">
+                        ${coupon.is_active ? "Deactivate" : "Activate"}
+                    </button>
+
+                    <button type="button"
+                        data-delete-coupon="${escapeHTML(coupon.id)}">
+                        Delete
+                    </button>
+
+                </div>
+            `;
+
+        }).join("");
+    }
+
+
+    // CREATE / UPDATE COUPON
+
+    couponForm.addEventListener("submit", async function (event) {
+
+        event.preventDefault();
+
+        saveCouponButton.disabled = true;
+
+        showMessage(couponMessage, "Saving coupon...");
+
+        try {
+
+            const code = couponCode.value.trim().toUpperCase();
+            const discountType = couponDiscountType.value;
+            const discountValue = Number(couponDiscountValue.value);
+            const minimumOrder = Number(couponMinimumOrder.value);
+
+            if (!code) {
+                throw new Error("Please enter a coupon code.");
+            }
+
+            if (!/^[A-Z0-9_-]+$/.test(code)) {
+                throw new Error(
+                    "Use only letters, numbers, hyphens and underscores in the coupon code."
+                );
+            }
+
+            if (
+                !Number.isFinite(discountValue) ||
+                discountValue <= 0
+            ) {
+                throw new Error("Discount value must be greater than zero.");
+            }
+
+            if (
+                discountType === "percentage" &&
+                discountValue > 100
+            ) {
+                throw new Error("Percentage discount cannot exceed 100%.");
+            }
+
+            if (
+                !Number.isFinite(minimumOrder) ||
+                minimumOrder < 0
+            ) {
+                throw new Error("Enter a valid minimum order value.");
+            }
+
+            const couponData = {
+                code: code,
+                discount_type: discountType,
+                discount_value: discountValue,
+                minimum_order: minimumOrder,
+                expiry_date: couponExpiryDate.value || null,
+                is_active: couponActive.checked
+            };
+
+            let error;
+
+            if (couponId.value) {
+
+                const result = await supabaseClient
+                    .from("coupons")
+                    .update(couponData)
+                    .eq("id", couponId.value);
+
+                error = result.error;
+
+            } else {
+
+                const result = await supabaseClient
+                    .from("coupons")
+                    .insert(couponData);
+
+                error = result.error;
+            }
+
+            if (error) {
+                throw new Error(error.message);
+            }
+
+            showMessage(
+                couponMessage,
+                couponId.value
+                    ? "Coupon updated successfully!"
+                    : "Coupon created successfully!"
+            );
+
+            resetCouponForm();
+
+            await loadCoupons();
+
+        } catch (error) {
+
+            console.error("Coupon save error:", error);
+            showMessage(couponMessage, error.message, true);
+
+        } finally {
+
+            saveCouponButton.disabled = false;
+
+        }
+
+    });
+
+
+    // RESET COUPON FORM
+
+    function resetCouponForm() {
+
+        couponForm.reset();
+
+        couponId.value = "";
+        couponActive.checked = true;
+
+        couponFormHeading.textContent = "Create New Coupon";
+        saveCouponButton.textContent = "Create Coupon";
+
+        cancelCouponEditButton.hidden = true;
+    }
+
+
+    // CANCEL EDIT
+
+    cancelCouponEditButton.addEventListener("click", function () {
+
+        resetCouponForm();
+        showMessage(couponMessage, "");
+
+    });
+
+
+    // REFRESH COUPONS
+
+    refreshCouponsButton.addEventListener("click", loadCoupons);
+
+
+    // EDIT / ACTIVATE / DEACTIVATE / DELETE
+
+    couponList.addEventListener("click", async function (event) {
+
+        const editButton = event.target.closest("[data-edit-coupon]");
+        const toggleButton = event.target.closest("[data-toggle-coupon]");
+        const deleteButton = event.target.closest("[data-delete-coupon]");
+
+        // EDIT COUPON
+
+        if (editButton) {
+
+            const id = editButton.dataset.editCoupon;
+
+            const coupon = coupons.find(item =>
+                String(item.id) === String(id)
+            );
+
+            if (!coupon) return;
+
+            couponId.value = coupon.id;
+            couponCode.value = coupon.code;
+            couponDiscountType.value = coupon.discount_type;
+            couponDiscountValue.value = coupon.discount_value;
+            couponMinimumOrder.value = coupon.minimum_order;
+            couponExpiryDate.value = coupon.expiry_date
+                ? String(coupon.expiry_date).slice(0, 10)
+                : "";
+
+            couponActive.checked = coupon.is_active;
+
+            couponFormHeading.textContent = "Edit Coupon";
+            saveCouponButton.textContent = "Update Coupon";
+            cancelCouponEditButton.hidden = false;
+
+            document.querySelector('[data-section="coupons"]').click();
+
+            window.scrollTo({ top: 0, behavior: "smooth" });
+
+            return;
+        }
+
+
+        // ACTIVATE / DEACTIVATE
+
+        if (toggleButton) {
+
+            const id = toggleButton.dataset.toggleCoupon;
+
+            const coupon = coupons.find(item =>
+                String(item.id) === String(id)
+            );
+
+            if (!coupon) return;
+
+            const { error } = await supabaseClient
+                .from("coupons")
+                .update({ is_active: !coupon.is_active })
+                .eq("id", id);
+
+            if (error) {
+                alert("Unable to update coupon: " + error.message);
+                return;
+            }
+
+            await loadCoupons();
+
+            showMessage(couponMessage, "Coupon status updated.");
+
+            return;
+        }
+
+
+        // DELETE COUPON
+
+        if (deleteButton) {
+
+            const id = deleteButton.dataset.deleteCoupon;
+
+            const coupon = coupons.find(item =>
+                String(item.id) === String(id)
+            );
+
+            if (!coupon) return;
+
+            if (!confirm("Are you sure you want to delete coupon " + coupon.code + "?")) {
+                return;
+            }
+
+            const { error } = await supabaseClient
+                .from("coupons")
+                .delete()
+                .eq("id", id);
+
+            if (error) {
+                alert("Unable to delete coupon: " + error.message);
+                return;
+            }
+
+            await loadCoupons();
+
+            showMessage(couponMessage, "Coupon deleted successfully.");
+
+        }
+
+    });
+
+
+    // LOAD COUPONS WHEN OPENING THE SECTION
+
+    const couponsNavButton = document.querySelector(
+        '[data-section="coupons"]'
+    );
+
+    couponsNavButton.addEventListener("click", loadCoupons);
+
+
+    // ======================================
     // INITIAL LOAD
     // ======================================
 
     await loadCategories();
     await loadProducts();
     await loadOrders();
+    await loadCoupons();
 });
