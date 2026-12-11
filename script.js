@@ -154,28 +154,28 @@ function renderFavoritesPage() {
 
             </div>
 
-            <div class="product-details">
+            
+        <div class="product-details">
 
-                <span class="product-category">
-                    ${escapeHTML(product.subcategory || product.category)}
-                </span>
+            <span class="product-category">
+                ${escapeHTML(product.subcategory || product.category)}
+            </span>
 
-                <h3>${escapeHTML(product.name)}</h3>
+            <h3>${escapeHTML(product.name)}</h3>
 
-                <p>${escapeHTML(product.description)}</p>
+            <span class="product-price">
+                ${formatPrice(product.price)}
+            </span>
 
-                <span class="product-price">
-                    ${formatPrice(product.price)}
-                </span>
+            <button
+                class="view-favorite-product"
+                type="button"
+                data-product-id="${product.id}">
+                View Product →
+            </button>
 
-                <button
-                    class="view-favorite-product"
-                    type="button"
-                    data-product-id="${product.id}">
-                    View Product →
-                </button>
+        </div>
 
-            </div>
         `;
 
         grid.appendChild(card);
@@ -816,14 +816,13 @@ function renderProducts(category = selectedCategory) {
                 </button>
             </div>
 
+           
             <div class="product-details">
                 <span class="product-category">
                     ${escapeHTML(product.subcategory || product.category)}
                 </span>
 
                 <h3>${escapeHTML(product.name)}</h3>
-
-                <p>${escapeHTML(product.description)}</p>
 
                 ${priceHTML}
 
@@ -833,6 +832,7 @@ function renderProducts(category = selectedCategory) {
 
                 ${buttonHTML}
             </div>
+
         `;
 
         productGrid.appendChild(card);
