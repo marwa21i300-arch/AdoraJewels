@@ -1,0 +1,222 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>All Categories | Adora Jewels</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .all-categories-page {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 70px 6%;
+        }
+
+        .categories-page-heading {
+            text-align: center;
+            margin-bottom: 45px;
+        }
+
+        .categories-page-heading .eyebrow {
+            color: var(--gold);
+            letter-spacing: 2px;
+            font-size: 12px;
+        }
+
+        .categories-page-heading h1 {
+            color: var(--espresso);
+            font-size: clamp(30px, 5vw, 46px);
+            margin: 12px 0;
+        }
+
+        .categories-page-heading p {
+            color: #777;
+        }
+
+        .all-categories-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 25px;
+        }
+
+        .all-category-card {
+            display: block;
+            text-decoration: none;
+            color: var(--espresso);
+            background: white;
+            border: 1px solid #eee5d9;
+            border-radius: 12px;
+            padding: 28px 20px;
+            text-align: center;
+            transition: transform .25s ease, box-shadow .25s ease;
+        }
+
+        .all-category-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px rgba(0,0,0,.08);
+        }
+
+        .all-category-emoji {
+            display: block;
+            font-size: 36px;
+            margin-bottom: 14px;
+        }
+
+        .all-category-card h2 {
+            font-size: 19px;
+            margin: 0 0 8px;
+        }
+
+        .all-category-card p {
+            font-size: 13px;
+            color: #777;
+            margin: 0;
+        }
+
+        .all-category-children {
+            margin-top: 16px;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 7px;
+        }
+
+        .all-category-children span {
+            background: var(--ivory);
+            padding: 6px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+        }
+
+        .categories-message {
+            text-align: center;
+            padding: 35px 10px;
+            color: #777;
+            grid-column: 1 / -1;
+        }
+
+        @media (max-width: 700px) {
+            .all-categories-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 14px;
+            }
+
+            .all-category-card {
+                padding: 22px 12px;
+            }
+
+            .all-category-card h2 {
+                font-size: 16px;
+            }
+        }
+
+        @media (max-width: 380px) {
+            .all-categories-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <main class="all-categories-page">
+        <div class="categories-page-heading">
+            <p class="eyebrow">DISCOVER ADORA</p>
+            <h1>All Categories</h1>
+            <p>Explore all the lovely collections at Adora Jewels.</p>
+        </div>
+
+        <div id="allCategoriesGrid" class="all-categories-grid">
+            <p class="categories-message">Loading categories...</p>
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase.js"></script>
+
+    <script>
+        async function loadAllCategories() {
+            const grid = document.getElementById("allCategoriesGrid");
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from("categories")
+                    .select("id, name, emoji, parent_id, is_active")
+                    .eq("is_active", true)
+                    .order("name");
+
+                if (error) throw error;
+
+                const allCategories = data || [];
+                const mainCategories = allCategories.filter(
+                    category => !category.parent_id
+                );
+
+                if (mainCategories.length === 0) {
+                    grid.innerHTML = `
+                        <p class="categories-message">
+                            No categories available right now.
+                        </p>
+                    `;
+                    return;
+                }
+
+                grid.innerHTML = mainCategories.map(category => {
+                    const children = allCategories.filter(
+                        child => String(child.parent_id) === String(category.id)
+                    );
+
+                    const emoji = category.emoji || "✦";
+
+                    return `
+                        <a
+                            class="all-category-card"
+                            href="category.html?category=${encodeURIComponent(category.name)}"
+                        >
+                            <span class="all-category-emoji">${emoji}</span>
+                            <h2>${escapeCategoryText(category.name)}</h2>
+                            <p>Explore collection</p>
+
+                            ${
+                                children.length
+                                    ? `
+                                        <div class="all-category-children">
+                                            ${children.map(child => `
+                                                <span>${escapeCategoryText(child.name)}</span>
+                                            `).join("")}
+                                        </div>
+                                    `
+                                    : ""
+                            }
+                        </a>
+                    `;
+                }).join("");
+
+            } catch (error) {
+                console.error("Category loading error:", error);
+
+                grid.innerHTML = `
+                    <p class="categories-message">
+                        Unable to load categories. Please refresh the page.
+                    </p>
+                `;
+            }
+        }
+
+        function escapeCategoryText(value) {
+            return String(value ?? "").replace(/[&<>"']/g, character => ({
+                "&": "&amp;",
+                "<": "&lt;",
+                ">": "&gt;",
+                '"': "&quot;",
+                "'": "&#39;"
+            })[character]);
+        }
+
+        document.addEventListener("DOMContentLoaded", loadAllCategories);
+    </script>
+
+</body>
+</html>

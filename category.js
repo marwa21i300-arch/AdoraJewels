@@ -8,7 +8,7 @@
 let categoryProducts = [];
 
 const params = new URLSearchParams(window.location.search);
-const selectedCategory = params.get("category") || "";
+const categoryPageSelectedCategory = params.get("category") || "";
 
 const categoryTitle = document.getElementById("categoryTitle");
 const categoryBreadcrumb = document.getElementById("categoryBreadcrumb");
@@ -70,7 +70,7 @@ function renderCategoryBanner() {
     const heading = document.querySelector(".category-heading");
     if (!heading) return;
 
-    const categoryKey = normalizeCategory(selectedCategory);
+    const categoryKey = normalizeCategory(categoryPageSelectedCategory);
     const bannerImage = categoryBanners[categoryKey];
 
     const oldBanner = document.getElementById("categoryBanner");
@@ -84,7 +84,7 @@ function renderCategoryBanner() {
 
     const image = document.createElement("img");
     image.src = bannerImage;
-    image.alt = `${selectedCategory} collection`;
+    image.alt = `${categoryPageSelectedCategory} collection`;
 
     image.onerror = () => {
         banner.remove();
@@ -98,7 +98,7 @@ function renderCategoryBanner() {
     eyebrow.textContent = "EXPLORE ADORA";
 
     const title = document.createElement("h2");
-    title.textContent = selectedCategory;
+    title.textContent = categoryPageSelectedCategory;
 
     textContent.appendChild(eyebrow);
     textContent.appendChild(title);
@@ -114,8 +114,13 @@ function renderCategoryBanner() {
 // CATEGORY MATCHING
 // ==========================================
 
-function matchesSelectedCategory(product) {
-    const selected = normalizeCategory(selectedCategory);
+function matchescategoryPageSelectedCategory(product) {
+    const selected = normalizeCategory(categoryPageSelectedCategory);
+
+    // Show every active product when "All" is selected
+    if (selected === "all") {
+        return true;
+    }
 
     return (
         normalizeCategory(product.category) === selected ||
@@ -128,7 +133,7 @@ function matchesSelectedCategory(product) {
 // ==========================================
 
 async function loadCategoryProducts() {
-    if (!selectedCategory) {
+    if (!categoryPageSelectedCategory) {
         categoryTitle.textContent = "Collection";
         categoryProductCount.textContent = "0 products";
         categoryProductGrid.innerHTML = "";
@@ -137,12 +142,21 @@ async function loadCategoryProducts() {
         return;
     }
 
-    categoryTitle.textContent = selectedCategory;
-    categoryBreadcrumb.textContent = selectedCategory;
-    categoryDescription.textContent =
-        `Explore our ${selectedCategory} collection.`;
+    const isAllProducts =
+    normalizeCategory(categoryPageSelectedCategory) === "all";
 
-    document.title = `${selectedCategory} | Adora Jewels`;
+    categoryTitle.textContent = isAllProducts
+        ? "All Products"
+        : categoryPageSelectedCategory;
+
+    categoryBreadcrumb.textContent = isAllProducts
+        ? "All Products"
+        : categoryPageSelectedCategory;
+
+    categoryDescription.textContent = isAllProducts
+        ? "Explore all the lovely finds at Adora Jewels."
+        : `Explore our ${categoryPageSelectedCategory} collection.`;
+        document.title = `${categoryPageSelectedCategory} | Adora Jewels`;
 
     renderCategoryBanner();
 
@@ -164,7 +178,7 @@ async function loadCategoryProducts() {
                 price: Number(product.price || 0),
                 stock: Number(product.stock || 0)
             }))
-            .filter(matchesSelectedCategory);
+            .filter(matchescategoryPageSelectedCategory);
 
         // Make the category products available to the shared cart
         if (typeof products !== "undefined") {
@@ -411,3 +425,4 @@ clearFilters.addEventListener("click", () => {
 // ==========================================
 
 loadCategoryProducts();
+

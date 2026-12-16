@@ -4,435 +4,482 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Dashboard | Adora Jewels</title>
+    <title>Adora Jewels | Admin Dashboard</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
     <link rel="stylesheet" href="admin.css">
 </head>
-<body>
 
-<div class="admin-dashboard">
-
-    <!-- SIDEBAR -->
+<body class="admin-dashboard">
 
     <aside class="admin-sidebar">
-        <h2>Adora Jewels</h2>
-        <p>Admin Panel</p>
+        <div class="admin-brand">
+            <h2>Adora Jewels</h2>
+            <p>Store Administration</p>
+        </div>
 
         <nav>
-            <button data-section="overview">Overview</button>
-            <button data-section="products">Products</button>
-            <button data-section="categories">Categories</button>
-            <button data-section="orders">Orders</button>
-            <button data-section="coupons">Coupons</button>
-            <button data-section="delivery">Delivery Settings</button>
-            <button data-section="reviews">Customer Reviews</button>
+            <button type="button" data-section="overview" class="active">Overview</button>
+            <button type="button" data-section="products">Products</button>
+            <button type="button" data-section="categories">Categories</button>
+            <button type="button" data-section="orders">Orders</button>
+            <button type="button" data-section="coupons">Coupons</button>
+            <button type="button" data-section="reviews">Customer Reviews</button>
+            <button type="button" data-section="settings">Store Settings</button>
         </nav>
 
-        <button id="logoutButton">Logout</button>
+        <button type="button" id="logoutButton">Logout</button>
     </aside>
-
-
-    <!-- MAIN DASHBOARD -->
 
     <main class="admin-main">
 
         <header class="admin-header">
-            <h1>Welcome to your dashboard</h1>
-            <p>Manage your Adora Jewels store in one place.</p>
+            <h1>Admin Dashboard</h1>
+            <p>Manage your Adora Jewels store.</p>
         </header>
 
-
         <!-- OVERVIEW -->
-
         <section id="overview" class="admin-section">
-            <h2>Overview</h2>
-            <p>Welcome to your store management panel.</p>
+            <h2>Store Overview</h2>
+            <p>View your store's current performance and activity.</p>
+
+            <div class="overview-grid">
+
+                <div class="overview-card">
+                    <p>Total Orders</p>
+                    <h3 id="overviewTotalOrders">0</h3>
+                </div>
+
+                <div class="overview-card">
+                    <p>Pending Orders</p>
+                    <h3 id="overviewPendingOrders">0</h3>
+                </div>
+
+                <div class="overview-card">
+                    <p>Delivered Orders</p>
+                    <h3 id="overviewDeliveredOrders">0</h3>
+                </div>
+
+                <div class="overview-card">
+                    <p>Active Products</p>
+                    <h3 id="overviewTotalProducts">0</h3>
+                </div>
+
+                <div class="overview-card">
+                    <p>Non-cancelled Order Value</p>
+                    <h3 id="overviewOrderValue">₹0</h3>
+                </div>
+
+                <div class="overview-card">
+                    <p>Low Stock Products</p>
+                    <h3 id="overviewLowStock">0</h3>
+                </div>
+
+            </div>
+
+            <div class="overview-content">
+                <div class="overview-panel">
+                    <h3>Recent Orders</h3>
+                    <div id="overviewRecentOrders">
+                        <p>Loading recent orders...</p>
+                    </div>
+                </div>
+
+                <div class="overview-panel">
+                    <h3>Low Stock Alerts</h3>
+                    <div id="overviewLowStockList">
+                        <p>Loading stock information...</p>
+                    </div>
+                </div>
+            </div>
+
+            <button type="button" id="refreshOverviewButton" class="admin-action-button">
+                Refresh Overview
+            </button>
         </section>
 
-
         <!-- PRODUCTS -->
-
         <section id="products" class="admin-section" hidden>
-
-            <h2>Manage Products</h2>
-            <p>Add and manage products in your online store.</p>
+            <h2>Product Management</h2>
+            <p>Add, edit, organise and manage your store products.</p>
 
             <form id="productForm">
 
                 <input type="hidden" id="productId">
 
-                <label for="productName">Product Name</label>
-                <input
-                    type="text"
-                    id="productName"
-                    required
-                    placeholder="Enter product name"
-                >
+                <div>
+                    <label for="productName">Product Name</label>
+                    <input type="text" id="productName" required>
+                </div>
 
-                <label for="productCategory">Category</label>
-                <select id="productCategory" required>
-                    <option value="">Loading categories...</option>
-                </select>
+                <div>
+                    <label for="productCategory">Category</label>
+                    <select id="productCategory" required>
+                        <option value="">Select Category</option>
+                    </select>
+                </div>
 
-                <label for="productSubcategory">Subcategory</label>
-                <select id="productSubcategory">
-                    <option value="">Select subcategory</option>
-                </select>
+                <div>
+                    <label for="productSubcategory">Subcategory</label>
+                    <select id="productSubcategory">
+                        <option value="">Select Subcategory</option>
+                    </select>
+                </div>
 
-                <label for="productDescription">Description</label>
-                <textarea
-                    id="productDescription"
-                    rows="4"
-                    placeholder="Describe your product"
-                ></textarea>
+                <div>
+                    <label for="productMRP">MRP (₹)</label>
+                    <input type="number" id="productMRP" min="0" step="0.01">
+                </div>
 
-                <label for="productMRP">MRP (₹)</label>
-                <input
-                    type="number"
-                    id="productMRP"
-                    min="0"
-                    step="0.01"
-                    required
-                    placeholder="Example: 299"
-                >
+                <div>
+                    <label for="productPrice">Selling Price (₹)</label>
+                    <input type="number" id="productPrice" min="0" step="0.01" required>
+                </div>
 
-                <label for="productPrice">Selling Price (₹)</label>
-                <input
-                    type="number"
-                    id="productPrice"
-                    min="0"
-                    step="0.01"
-                    required
-                    placeholder="Example: 199"
-                >
-                
-                <label for="productStock">Stock Quantity</label>
-                <input
-                    type="number"
-                    id="productStock"
-                    min="0"
-                    step="1"
-                    required
-                >
+                <div>
+                    <label for="productStock">Stock Quantity</label>
+                    <input type="number" id="productStock" min="0" step="1" required>
+                </div>
 
+                <div>
+                    <label for="productImage">Product Images (Maximum 5)</label>
+                    <input type="file" id="productImage" accept="image/*" multiple>
+                </div>
 
-                <label for="productImage">Product Photos (Maximum 5)</label>
+                <div>
+                    <label>Image Previews</label>
+                    <div id="imagePreviewContainer" class="image-preview-container"></div>
+                    <div id="imagePreview"></div>
+                    <p id="imageHelp">You can upload up to five product images.</p>
+                </div>
 
-                <input
-                    type="file"
-                    id="productImage"
-                    accept="image/jpeg,image/png,image/webp"
-                    multiple
-                >
+                <div>
+                    <label for="productDescription">Product Description</label>
+                    <textarea id="productDescription" rows="4"></textarea>
+                </div>
 
-                <p id="imageHelp">
-                    Select up to 5 product photos. The first image will be the main image.
-                </p>
+                <div class="color-variants-section">
+                    <label>
+                        <input type="checkbox" id="enableColorVariants">
+                        Enable Colour Variants
+                    </label>
 
-                <div id="imagePreviewContainer" class="image-preview-container"></div>
+                    <div id="colorVariantsEditor" hidden>
+                        <div id="colorVariantsList"></div>
 
-<!-- COLOUR VARIANTS -->
-<div class="color-variants-section">
+                        <button type="button" id="addColorVariantButton">
+                            Add Colour Variant
+                        </button>
+                    </div>
+                </div>
 
-    <label>
-        <input type="checkbox" id="enableColorVariants">
-        This product has stone colour options
-    </label>
+                <div>
+                    <label>
+                        <input type="checkbox" id="productActive" checked>
+                        Show Product on Website
+                    </label>
+                </div>
 
-    <div id="colorVariantsEditor" hidden>
-
-        <p>Add each available colour and its product photo.</p>
-
-        <div id="colorVariantsList"></div>
-
-        <button type="button" id="addColorVariantButton">
-            + Add Colour
-        </button>
-
-    </div>
-
-</div>
-<!-- END COLOUR VARIANTS -->
-
-
-                <label>
-                    <input type="checkbox" id="productActive" checked>
-                    Show this product in the store
-                </label>
+                <p id="productMessage" role="status"></p>
 
                 <button type="submit" id="saveProductButton">
-                    Add Product
+                    Save Product
                 </button>
 
                 <button type="button" id="cancelEditButton" hidden>
                     Cancel Edit
                 </button>
 
-                <p id="productMessage"></p>
-
             </form>
 
             <hr>
 
-            <h3>Your Products</h3>
-
+            <h2>All Products</h2>
             <div id="productList">
-                Loading products...
+                <p>Loading products...</p>
             </div>
-
         </section>
 
-
-        <!-- CATEGORY MANAGEMENT -->
-
+        <!-- CATEGORIES -->
         <section id="categories" class="admin-section" hidden>
+            <h2>Category Management</h2>
+            <p>Create and manage product categories and subcategories.</p>
 
-            <h2>Manage Categories</h2>
+            <form id="categoryForm">
 
-            <p>
-                Add, edit and manage your store categories
-                and subcategories.
-            </p>
+                <input type="hidden" id="categoryId">
 
-            <!-- ADD MAIN CATEGORY -->
+                <div>
+                    <label for="categoryName">Category Name</label>
+                    <input type="text" id="categoryName" required>
+                </div>
 
-            <div class="category-management-box">
+                <button type="submit" id="saveCategoryButton">
+                    Add Category
+                </button>
 
-                <h3>Add Main Category</h3>
+                <button type="button" id="cancelCategoryEdit" hidden>
+                    Cancel Edit
+                </button>
 
-                <form id="mainCategoryForm">
+            </form>
 
-                    <label for="mainCategoryName">
-                        Category Name
-                    </label>
+            <p id="categoryMessage" role="status"></p>
 
-                    <input
-                        type="text"
-                        id="mainCategoryName"
-                        placeholder="Example: Jewellery"
-                        required
-                    >
-
-                    <button type="submit" id="addMainCategoryButton">
-                        Add Category
-                    </button>
-
-                    <p id="mainCategoryMessage"></p>
-
-                </form>
-
+            <h3>Existing Categories</h3>
+            <div id="categoryList">
+                <p>Loading categories...</p>
             </div>
-
 
             <hr>
 
+            <h3>Subcategory Management</h3>
 
-            <!-- ADD SUBCATEGORY -->
+            <form id="subcategoryForm">
 
-            <div class="category-management-box">
+                <input type="hidden" id="subcategoryId">
 
-                <h3>Add Subcategory</h3>
-
-                <form id="subcategoryForm">
-
-                    <label for="subcategoryParent">
-                        Select Main Category
-                    </label>
-
-                    <select id="subcategoryParent" required>
-                        <option value="">Select a category</option>
+                <div>
+                    <label for="subcategoryCategory">Parent Category</label>
+                    <select id="subcategoryCategory" required>
+                        <option value="">Select Category</option>
                     </select>
+                </div>
 
-                    <label for="subcategoryName">
-                        Subcategory Name
-                    </label>
+                <div>
+                    <label for="subcategoryName">Subcategory Name</label>
+                    <input type="text" id="subcategoryName" required>
+                </div>
 
-                    <input
-                        type="text"
-                        id="subcategoryName"
-                        placeholder="Example: Nail Henna"
-                        required
-                    >
+                <button type="submit" id="saveSubcategoryButton">
+                    Add Subcategory
+                </button>
 
-                    <button type="submit" id="addSubcategoryButton">
-                        Add Subcategory
-                    </button>
+                <button type="button" id="cancelSubcategoryEdit" hidden>
+                    Cancel Edit
+                </button>
 
-                    <p id="subcategoryMessage"></p>
+            </form>
 
-                </form>
+            <p id="subcategoryMessage" role="status"></p>
 
+            <div id="subcategoryList">
+                <p>Loading subcategories...</p>
             </div>
+        </section>
 
+        <!-- ORDERS -->
+        <section id="orders" class="admin-section" hidden>
+            <h2>Order Management</h2>
+            <p>View customer information, order items and update order status.</p>
 
-            <hr>
+            <div class="orders-summary">
 
+                <div class="order-stat">
+                    <h3 id="totalOrders">0</h3>
+                    <p>Total Orders</p>
+                </div>
 
-            <!-- EXISTING CATEGORIES -->
+                <div class="order-stat">
+                    <h3 id="pendingOrders">0</h3>
+                    <p>Pending Orders</p>
+                </div>
 
-            <div class="category-management-box">
-
-                <h3>Your Categories</h3>
-
-                <div id="categoryList">
-                    Loading categories...
+                <div class="order-stat">
+                    <h3 id="deliveredOrders">0</h3>
+                    <p>Delivered Orders</p>
                 </div>
 
             </div>
 
+            <button type="button" id="refreshOrdersButton" class="admin-action-button">
+                Refresh Orders
+            </button>
+
+            <p id="ordersMessage" role="status"></p>
+
+            <div id="ordersList">
+                <p>Loading orders...</p>
+            </div>
         </section>
-
-<!-- ORDERS MANAGEMENT -->
-
-<section id="orders" class="admin-section" hidden>
-
-    <h2>Manage Orders</h2>
-    <p>View customer orders and manage their status.</p>
-
-    <div class="orders-summary">
-        <div class="order-stat">
-            <h3 id="totalOrders">0</h3>
-            <p>Total Orders</p>
-        </div>
-
-        <div class="order-stat">
-            <h3 id="pendingOrders">0</h3>
-            <p>Pending Orders</p>
-        </div>
-
-        <div class="order-stat">
-            <h3 id="deliveredOrders">0</h3>
-            <p>Delivered Orders</p>
-        </div>
-    </div>
-
-    <button type="button" id="refreshOrdersButton">
-        Refresh Orders
-    </button>
-
-    <div id="ordersMessage"></div>
-
-    <div id="ordersList">
-        Loading orders...
-    </div>
-
-</section>
 
         <!-- COUPONS -->
+        <section id="coupons" class="admin-section" hidden>
+            <h2>Coupon Management</h2>
+            <p>Create and manage discount coupons for your customers.</p>
 
-        
-<!-- COUPONS MANAGEMENT -->
+            <form id="couponForm">
 
-<section id="coupons" class="admin-section" hidden>
+                <input type="hidden" id="couponId">
 
-    <h2>Manage Coupons</h2>
-    <p>Create and manage discount codes for your customers.</p>
+                <div>
+                    <label for="couponCode">Coupon Code</label>
+                    <input type="text" id="couponCode" required>
+                </div>
 
-    <div class="coupon-management-box">
+                <div>
+                    <label for="couponType">Discount Type</label>
+                    <select id="couponType" required>
+                        <option value="percentage">Percentage</option>
+                        <option value="fixed">Fixed Amount</option>
+                    </select>
+                </div>
 
-        <h3 id="couponFormHeading">Create New Coupon</h3>
+                <div>
+                    <label for="couponValue">Discount Value</label>
+                    <input type="number" id="couponValue" min="0" step="0.01" required>
+                </div>
 
-        <form id="couponForm">
+                <div>
+                    <label for="couponMinOrder">Minimum Order Amount (₹)</label>
+                    <input type="number" id="couponMinOrder" min="0" step="0.01" value="0">
+                </div>
 
-            <input type="hidden" id="couponId">
+                <div>
+                    <label for="couponMaxDiscount">Maximum Discount (₹)</label>
+                    <input type="number" id="couponMaxDiscount" min="0" step="0.01">
+                </div>
 
-            <label for="couponCode">Coupon Code</label>
-            <input
-                type="text"
-                id="couponCode"
-                placeholder="Example: ADORA10"
-                required
-            >
+                <div>
+                    <label for="couponUsageLimit">Usage Limit</label>
+                    <input type="number" id="couponUsageLimit" min="1">
+                </div>
 
-            <label for="couponDiscountType">Discount Type</label>
-            <select id="couponDiscountType" required>
-                <option value="percentage">Percentage (%)</option>
-                <option value="fixed">Fixed Amount (₹)</option>
-            </select>
+                <div>
+                    <label for="couponExpiry">Expiry Date</label>
+                    <input type="date" id="couponExpiry">
+                </div>
 
-            <label for="couponDiscountValue">Discount Value</label>
-            <input
-                type="number"
-                id="couponDiscountValue"
-                min="0.01"
-                step="0.01"
-                placeholder="Example: 10"
-                required
-            >
+                <div>
+                    <label>
+                        <input type="checkbox" id="couponActive" checked>
+                        Active Coupon
+                    </label>
+                </div>
 
-            <label for="couponMinimumOrder">Minimum Order Value (₹)</label>
-            <input
-                type="number"
-                id="couponMinimumOrder"
-                min="0"
-                step="0.01"
-                value="0"
-                required
-            >
+                <button type="submit" id="saveCouponButton">
+                    Save Coupon
+                </button>
 
-            <label for="couponExpiryDate">Expiry Date</label>
-            <input
-                type="date"
-                id="couponExpiryDate"
-            >
+                <button type="button" id="cancelCouponEdit" hidden>
+                    Cancel Edit
+                </button>
 
-            <label>
-                <input type="checkbox" id="couponActive" checked>
-                Activate this coupon
-            </label>
+            </form>
 
-            <button type="submit" id="saveCouponButton">
-                Create Coupon
-            </button>
+            <p id="couponMessage" role="status"></p>
 
-            <button type="button" id="cancelCouponEditButton" hidden>
-                Cancel Edit
-            </button>
+            <h3>Existing Coupons</h3>
 
-            <p id="couponMessage"></p>
-
-        </form>
-
-    </div>
-
-    <hr>
-
-    <h3>Your Coupons</h3>
-
-    <button type="button" id="refreshCouponsButton">
-        Refresh Coupons
-    </button>
-
-    <div id="couponList">
-        Loading coupons...
-    </div>
-
-</section>
-
-
-
-        <!-- DELIVERY -->
-
-        <section id="delivery" class="admin-section" hidden>
-            <h2>Delivery Settings</h2>
-            <p>Manage PIN codes and delivery charges.</p>
+            <div id="couponList">
+                <p>Loading coupons...</p>
+            </div>
         </section>
 
-
-        <!-- REVIEWS -->
-
+        <!-- CUSTOMER REVIEWS -->
         <section id="reviews" class="admin-section" hidden>
             <h2>Customer Reviews</h2>
-            <p>Manage genuine customer reviews.</p>
+            <p>
+                Manage genuine customer feedback. Only publish reviews
+                received from actual customers.
+            </p>
+
+            <form id="reviewForm">
+
+                <input type="hidden" id="reviewId">
+
+                <div>
+                    <label for="reviewCustomerName">Customer Name</label>
+                    <input type="text" id="reviewCustomerName" required>
+                </div>
+
+                <div>
+                    <label for="reviewRating">Rating</label>
+                    <select id="reviewRating" required>
+                        <option value="5">5 Stars</option>
+                        <option value="4">4 Stars</option>
+                        <option value="3">3 Stars</option>
+                        <option value="2">2 Stars</option>
+                        <option value="1">1 Star</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="reviewText">Customer Review</label>
+                    <textarea id="reviewText" rows="4" required></textarea>
+                </div>
+
+                <div>
+                    <label>
+                        <input type="checkbox" id="reviewPublished">
+                        Publish on Website
+                    </label>
+                </div>
+
+                <button type="submit" id="saveReviewButton">
+                    Save Review
+                </button>
+
+                <button type="button" id="cancelReviewEdit" hidden>
+                    Cancel Edit
+                </button>
+
+            </form>
+
+            <p id="reviewFormTitle"></p>
+            <p id="reviewMessage" role="status"></p>
+
+            <hr>
+
+            <div class="reviews-heading">
+                <h3>All Customer Reviews</h3>
+
+                <button type="button" id="refreshReviewsButton" class="admin-action-button">
+                    Refresh Reviews
+                </button>
+            </div>
+
+            <div id="reviewsList">
+                <p>Loading reviews...</p>
+            </div>
+        </section>
+        <!-- STORE SETTINGS -->
+        <section id="settings" class="admin-section" hidden>
+            <h2>Store Settings</h2>
+            <p>Manage your Adora Jewels contact information.</p>
+
+            <form id="storeSettingsForm">
+                <div>
+                    <label for="storeContactNumber">
+                        Contact / WhatsApp Number
+                    </label>
+
+                    <input
+                        type="tel"
+                        id="storeContactNumber"
+                        value="6382440640"
+                        maxlength="10"
+                        pattern="[0-9]{10}"
+                        required
+                    >
+                </div>
+
+                <p id="storeSettingsMessage" role="status"></p>
+
+                <button type="submit" id="saveStoreSettingsButton">
+                    Save Settings
+                </button>
+            </form>
         </section>
 
     </main>
 
-</div>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="../supabase.js"></script>
+    <script src="dashboard.js"></script>
 
-
-<!-- SCRIPTS -->
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../supabase.js"></script>
-<script src="dashboard.js"></script></body>
+</body>
 </html>

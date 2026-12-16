@@ -1,1262 +1,1198 @@
 
 "use strict";
 
-// ==========================================
-// ADORA JEWELS - ADMIN DASHBOARD
-// ==========================================
+document.addEventListener("DOMContentLoaded", async () => {
+    // ==========================================
+    // ADORA JEWELS - ADMIN DASHBOARD
+    // ==========================================
 
-document.addEventListener("DOMContentLoaded", async function () {
+    const client = window.supabaseClient;
 
-    // ======================================
-    // ELEMENTS
-    // ======================================
-
-    const productForm = document.getElementById("productForm");
-    const productId = document.getElementById("productId");
-    const productName = document.getElementById("productName");
-    const productCategory = document.getElementById("productCategory");
-    const productSubcategory = document.getElementById("productSubcategory");
-    const productDescription = document.getElementById("productDescription");
-    const productPrice = document.getElementById("productPrice");
-    const productMRP = document.getElementById("productMRP");
-    const productStock = document.getElementById("productStock");
-    const productImage = document.getElementById("productImage");
-    const productActive = document.getElementById("productActive");
-    const productMessage = document.getElementById("productMessage");
-    const productList = document.getElementById("productList");
-    const imagePreviewContainer = document.getElementById("imagePreviewContainer");
-    const imageHelp = document.getElementById("imageHelp");
-    const saveProductButton = document.getElementById("saveProductButton");
-    const cancelEditButton = document.getElementById("cancelEditButton");
-    // COLOUR VARIANT ELEMENTS
-    const enableColorVariants = document.getElementById("enableColorVariants");
-    const colorVariantsEditor = document.getElementById("colorVariantsEditor");
-    const colorVariantsList = document.getElementById("colorVariantsList");
-    const addColorVariantButton = document.getElementById("addColorVariantButton");
-
-    let colorVariants = [];
-
-    const mainCategoryForm = document.getElementById("mainCategoryForm");
-    const mainCategoryName = document.getElementById("mainCategoryName");
-    const mainCategoryMessage = document.getElementById("mainCategoryMessage");
-
-    const subcategoryForm = document.getElementById("subcategoryForm");
-    const subcategoryParent = document.getElementById("subcategoryParent");
-    const subcategoryName = document.getElementById("subcategoryName");
-    const subcategoryMessage = document.getElementById("subcategoryMessage");
-
-    const categoryList = document.getElementById("categoryList");
-
-    // ======================================
-    // SECURITY: CHECK LOGIN
-    // ======================================
-
-    const { data: sessionData, error: sessionError } =
-        await supabaseClient.auth.getSession();
-
-    if (sessionError || !sessionData.session) {
-        window.location.href = "login.html";
+    if (!client) {
+        alert("Supabase connection not found. Please check supabase.js.");
         return;
     }
 
-    const user = sessionData.session.user;
+    const $ = (id) => document.getElementById(id);
 
-    const { data: admin, error: adminError } = await supabaseClient
-        .from("admin_users")
-        .select("user_id")
-        .eq("user_id", user.id)
-        .maybeSingle();
+    const state = {
+        categories: [],
+        products: [],
+        orders: [],
+        coupons: [],
+        reviews: [],
+        existingProductImages: [],
+        selectedProductImages: [],
+        previewObjectURLs: [],
+        colorVariants: []
+    };
 
-    if (adminError || !admin) {
-        await supabaseClient.auth.signOut();
-        window.location.href = "login.html";
+    const LOW_STOCK_LIMIT = 5;
+    const MAX_PRODUCT_IMAGES = 5;
+    // ==========================================
+// STORE SETTINGS
+// ==========================================
+
+async function loadStoreSettings() {
+    const { data, error } = await client
+        .from("store_settings")
+        .select("*")
+        .eq("id", 1)
+        .single();
+
+    if (error) {
+        $("storeSettingsMessage").textContent =
+            "Could not load store settings.";
+        console.error(error);
         return;
     }
 
-    // ======================================
-    // DASHBOARD NAVIGATION
-    // ======================================
-
-    const navigationButtons = document.querySelectorAll(
-        ".admin-sidebar nav button"
-    );
-
-    const sections = document.querySelectorAll(".admin-section");
-
-    navigationButtons.forEach(function (button) {
-        button.addEventListener("click", function () {
-
-            const sectionId = button.dataset.section;
-
-            sections.forEach(function (section) {
-                section.hidden = section.id !== sectionId;
-            });
-
-        });
-    });
-
-    // ======================================
-    // LOGOUT
-    // ======================================
-
-    document.getElementById("logoutButton")
-        .addEventListener("click", async function () {
-
-            const { error } = await supabaseClient.auth.signOut();
-
-            if (error) {
-                alert("Unable to log out. Please try again.");
-                return;
-            }
-
-            window.location.href = "login.html";
-        });
+    $("storeContactNumber").value = data.contact_number || "";
+}
 
 
-    // ======================================
+async function saveStoreSettings(event) {
+    event.preventDefault();
+
+    const contactNumber = $("storeContactNumber").value.trim();
+    const message = $("storeSettingsMessage");
+    const button = $("saveStoreSettingsButton");
+
+    if (!/^[0-9]{10}$/.test(contactNumber)) {
+        message.textContent = "Enter a valid 10-digit mobile number.";
+        return;
+    }
+
+    button.disabled = true;
+    message.textContent = "Saving...";
+
+    const { data, error } = await client
+        .from("store_settings")
+        .upsert({
+            id: 1,
+            contact_number: contactNumber,
+            updated_at: new Date().toISOString()
+        })
+        .select()
+        .single();
+
+    button.disabled = false;
+
+    if (error) {
+        message.textContent = "Could not save settings: " + error.message;
+        console.error("Store settings error:", error);
+        return;
+    }
+
+    $("storeContactNumber").value = data.contact_number;
+
+    message.textContent = "Contact number saved successfully!";
+}
+
+    // ==========================================
     // SHARED HELPERS
-    // ======================================
+    // ==========================================
 
-    let categories = [];
-    let products = [];
-    let editingProduct = null;
-
-    let existingProductImages = [];
-    let selectedProductImages = [];
-    let previewObjectURLs = [];
-
-    function showMessage(element, message, isError = false) {
+    function showMessage(element, message, type = "error") {
         if (!element) return;
 
         element.textContent = message;
-        element.style.color = isError ? "#b42318" : "#247a45";
+        element.className = `admin-message ${type}`;
+    }
+
+    function clearMessage(element) {
+        if (!element) return;
+        element.textContent = "";
+        element.className = "admin-message";
     }
 
     function escapeHTML(value) {
-        return String(value ?? "").replace(/[&<>"']/g, function (character) {
-            return {
-                "&": "&amp;",
-                "<": "&lt;",
-                ">": "&gt;",
-                '"': "&quot;",
-                "'": "&#39;"
-            }[character];
+        return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#039;"
+        })[character]);
+    }
+
+    function formatCurrency(value) {
+        return new Intl.NumberFormat("en-IN", {
+            style: "currency",
+            currency: "INR",
+            maximumFractionDigits: 2
+        }).format(Number(value) || 0);
+    }
+
+    function formatDate(value) {
+        if (!value) return "—";
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) return "—";
+
+        return date.toLocaleString("en-IN", {
+            dateStyle: "medium",
+            timeStyle: "short"
         });
     }
 
-    function getMainCategories() {
-        return categories.filter(category =>
-            category.parent_id === null
-        );
+    function setButtonLoading(button, loading, loadingText = "Saving...") {
+        if (!button) return;
+
+        if (loading) {
+            button.dataset.originalText = button.textContent;
+            button.textContent = loadingText;
+            button.disabled = true;
+        } else {
+            button.textContent = button.dataset.originalText || button.textContent;
+            button.disabled = false;
+        }
     }
 
-    function getSubcategories(parentId) {
-        return categories.filter(category =>
-            category.parent_id !== null &&
-            String(category.parent_id) === String(parentId)
-        );
+    function getErrorMessage(error) {
+        return error?.message || "Something went wrong. Please try again.";
     }
 
+    // ==========================================
+    // ADMIN AUTHENTICATION
+    // ==========================================
 
-    // ======================================
-    // LOAD CATEGORIES
-    // ======================================
+    async function verifyAdmin() {
+        const { data, error } = await client.auth.getSession();
+
+        if (error || !data?.session) {
+            window.location.href = "login.html";
+            return false;
+        }
+
+        const userId = data.session.user.id;
+
+        const { data: admin, error: adminError } = await client
+            .from("admin_users")
+            .select("user_id")
+            .eq("user_id", userId)
+            .maybeSingle();
+
+        if (adminError || !admin) {
+            await client.auth.signOut();
+            window.location.href = "login.html";
+            return false;
+        }
+
+        return true;
+    }
+
+    // ==========================================
+    // NAVIGATION
+    // ==========================================
+
+    const navButtons = document.querySelectorAll("[data-section]");
+    const sections = document.querySelectorAll(".admin-section");
+
+    async function openSection(sectionName) {
+        sections.forEach((section) => {
+            section.hidden = section.id !== sectionName;
+        });
+
+        navButtons.forEach((button) => {
+            button.classList.toggle(
+                "active",
+                button.dataset.section === sectionName
+            );
+        });
+
+        switch (sectionName) {
+            case "overview":
+                await updateOverview();
+                break;
+
+            case "products":
+                await loadProducts();
+                break;
+
+            case "categories":
+                await loadCategories();
+                break;
+
+            case "orders":
+                await loadOrders();
+                break;
+
+            case "coupons":
+                await loadCoupons();
+                break;
+
+            case "reviews":
+                await loadReviews();
+                break;
+        }
+    }
+
+    navButtons.forEach((button) => {
+        button.addEventListener("click", async () => {
+            await openSection(button.dataset.section);
+        });
+    });
+
+    $("logoutButton")?.addEventListener("click", async () => {
+        await client.auth.signOut();
+        window.location.href = "login.html";
+    });
+
+    // ==========================================
+    // CATEGORIES
+    // ==========================================
+
+    const categoryForm = $("categoryForm");
+    const categoryIdInput = $("categoryId");
+    const categoryNameInput = $("categoryName");
+    const categoryMessage = $("categoryMessage");
+    const categoryList = $("categoryList");
+
+    const subcategoryForm = $("subcategoryForm");
+    const subcategoryIdInput = $("subcategoryId");
+    const subcategoryCategoryInput = $("subcategoryCategory");
+    const subcategoryNameInput = $("subcategoryName");
+    const subcategoryMessage = $("subcategoryMessage");
+    const subcategoryList = $("subcategoryList");
+
+    async function getMainCategories() {
+        return state.categories.filter((category) => !category.parent_id);
+    }
+
+    async function getSubcategories(parentId = null) {
+        return state.categories.filter((category) => {
+            return category.parent_id === parentId;
+        });
+    }
 
     async function loadCategories() {
+        try {
+            const { data, error } = await client
+                .from("categories")
+                .select("id, name, parent_id, is_active")
+                .eq("is_active", true)
+                .order("name");
 
-        const { data, error } = await supabaseClient
-            .from("categories")
-            .select("id, name, parent_id, is_active")
-            .eq("is_active", true)
-            .order("name");
+            if (error) throw error;
 
-        if (error) {
+            state.categories = data || [];
+
+            renderCategoryDropdowns();
+            renderCategories();
+
+        } catch (error) {
             console.error("Category loading error:", error);
-            showMessage(
-                mainCategoryMessage,
-                "Unable to load categories: " + error.message,
-                true
-            );
-            return;
+            showMessage(categoryMessage, getErrorMessage(error));
         }
-
-        categories = data || [];
-
-        renderCategoryDropdowns();
-        renderCategoryList();
     }
-
-
-    // ======================================
-    // CATEGORY DROPDOWNS
-    // ======================================
 
     function renderCategoryDropdowns() {
+        const mainCategories = state.categories.filter(
+            (category) => !category.parent_id
+        );
 
-        const mainCategories = getMainCategories();
+        if ($("productCategory")) {
+            $("productCategory").innerHTML =
+                `<option value="">Select category</option>` +
+                mainCategories.map((category) => `
+                    <option value="${escapeHTML(category.name)}">
+                        ${escapeHTML(category.name)}
+                    </option>
+                `).join("");
+        }
 
-        productCategory.innerHTML =
-            '<option value="">Select category</option>';
+        if (subcategoryCategoryInput) {
+            subcategoryCategoryInput.innerHTML =
+                `<option value="">Select parent category</option>` +
+                mainCategories.map((category) => `
+                    <option value="${escapeHTML(category.id)}">
+                        ${escapeHTML(category.name)}
+                    </option>
+                `).join("");
+        }
 
-        subcategoryParent.innerHTML =
-            '<option value="">Select a category</option>';
+        updateProductSubcategoryDropdown();
+    }
 
-        mainCategories.forEach(function (category) {
+    function updateProductSubcategoryDropdown(selectedValue = "") {
+        const productCategory = $("productCategory");
+        const productSubcategory = $("productSubcategory");
 
-            const option1 = document.createElement("option");
-            option1.value = category.name;
-            option1.textContent = category.name;
-            productCategory.appendChild(option1);
+        if (!productCategory || !productSubcategory) return;
 
-            const option2 = document.createElement("option");
-            option2.value = category.id;
-            option2.textContent = category.name;
-            subcategoryParent.appendChild(option2);
+        const selectedCategory = productCategory.value;
 
+        const parent = state.categories.find((category) => {
+            return !category.parent_id && category.name === selectedCategory;
         });
 
-        productSubcategory.innerHTML =
-            '<option value="">Select subcategory</option>';
-
-    }
-
-
-    function updateProductSubcategories(selectedName = "") {
-
-        const selectedCategory = categories.find(category =>
-            category.parent_id === null &&
-            category.name === productCategory.value
-        );
+        const children = parent
+            ? state.categories.filter(
+                (category) => category.parent_id === parent.id
+            )
+            : [];
 
         productSubcategory.innerHTML =
-            '<option value="">Select subcategory</option>';
+            `<option value="">No subcategory</option>` +
+            children.map((category) => `
+                <option value="${escapeHTML(category.name)}">
+                    ${escapeHTML(category.name)}
+                </option>
+            `).join("");
 
-        if (!selectedCategory) return;
-
-        const children = getSubcategories(selectedCategory.id);
-
-        children.forEach(function (subcategory) {
-
-            const option = document.createElement("option");
-            option.value = subcategory.name;
-            option.textContent = subcategory.name;
-
-            if (subcategory.name === selectedName) {
-                option.selected = true;
-            }
-
-            productSubcategory.appendChild(option);
-
-        });
+        productSubcategory.value = selectedValue;
     }
 
-
-    productCategory.addEventListener("change", function () {
-        updateProductSubcategories();
+    $("productCategory")?.addEventListener("change", () => {
+        updateProductSubcategoryDropdown();
     });
 
-
-    // ======================================
-    // ADD MAIN CATEGORY
-    // ======================================
-
-    mainCategoryForm.addEventListener("submit", async function (event) {
-
-        event.preventDefault();
-
-        const name = mainCategoryName.value.trim();
-
-        if (!name) return;
-
-        const duplicate = categories.some(category =>
-            category.name.toLowerCase() === name.toLowerCase()
-        );
-
-        if (duplicate) {
-            showMessage(
-                mainCategoryMessage,
-                "This category or subcategory already exists.",
-                true
-            );
-            return;
-        }
-
-        const { error } = await supabaseClient
-            .from("categories")
-            .insert({
-                name: name,
-                parent_id: null,
-                is_active: true
-            });
-
-        if (error) {
-            showMessage(
-                mainCategoryMessage,
-                "Unable to add category: " + error.message,
-                true
-            );
-            return;
-        }
-
-        mainCategoryForm.reset();
-
-        showMessage(mainCategoryMessage, "Category added successfully!");
-
-        await loadCategories();
-
-    });
-
-
-    // ======================================
-    // ADD SUBCATEGORY
-    // ======================================
-
-    subcategoryForm.addEventListener("submit", async function (event) {
-
-        event.preventDefault();
-
-        const parentId = subcategoryParent.value;
-        const name = subcategoryName.value.trim();
-
-        if (!parentId || !name) return;
-
-        const duplicate = categories.some(category =>
-            category.name.toLowerCase() === name.toLowerCase()
-        );
-
-        if (duplicate) {
-            showMessage(
-                subcategoryMessage,
-                "This category or subcategory already exists.",
-                true
-            );
-            return;
-        }
-
-        const { error } = await supabaseClient
-            .from("categories")
-            .insert({
-                name: name,
-                parent_id: parentId,
-                is_active: true
-            });
-
-        if (error) {
-            showMessage(
-                subcategoryMessage,
-                "Unable to add subcategory: " + error.message,
-                true
-            );
-            return;
-        }
-
-        subcategoryForm.reset();
-
-        showMessage(subcategoryMessage, "Subcategory added successfully!");
-
-        await loadCategories();
-
-    });
-
-
-    // ======================================
-    // DISPLAY CATEGORY LIST
-    // ======================================
-
-    function renderCategoryList() {
-
-        const mainCategories = getMainCategories();
-
-        if (mainCategories.length === 0) {
-            categoryList.innerHTML = "<p>No categories found.</p>";
-            return;
-        }
-
-        categoryList.innerHTML = mainCategories.map(function (category) {
-
-            const children = getSubcategories(category.id);
-
-            return `
-                <div class="category-management-box"
-                     style="border:1px solid #ddd; padding:15px; margin:12px 0; border-radius:10px;">
-
-                    <h3>${escapeHTML(category.name)}</h3>
-
-                    <button type="button"
-                        data-edit-category="${escapeHTML(category.id)}">
-                        Edit Category
-                    </button>
-
-                    <button type="button"
-                        data-delete-category="${escapeHTML(category.id)}">
-                        Delete Category
-                    </button>
-
-                    <div style="margin:12px 0 0 15px;">
-
-                        ${
-                            children.length
-                                ? children.map(child => `
-                                    <div style="margin:10px 0;">
-                                        <span>${escapeHTML(child.name)}</span>
-
-                                        <button type="button"
-                                            data-edit-category="${escapeHTML(child.id)}">
-                                            Edit
-                                        </button>
-
-                                        <button type="button"
-                                            data-delete-category="${escapeHTML(child.id)}">
-                                            Delete
-                                        </button>
-                                    </div>
-                                `).join("")
-                                : "<p>No subcategories yet.</p>"
-                        }
-
-                    </div>
-                </div>
-            `;
-
-        }).join("");
-
-    }
-
-
-    // ======================================
-    // EDIT CATEGORY / SUBCATEGORY
-    // ======================================
-
-    categoryList.addEventListener("click", async function (event) {
-
-        const editButton = event.target.closest("[data-edit-category]");
-        const deleteButton = event.target.closest("[data-delete-category]");
-
-        if (editButton) {
-
-            const id = editButton.dataset.editCategory;
-
-            const category = categories.find(item =>
-                String(item.id) === String(id)
+    function renderCategories() {
+        if (categoryList) {
+            const mainCategories = state.categories.filter(
+                (category) => !category.parent_id
             );
 
-            if (!category) return;
-
-            const newName = prompt(
-                "Enter the new name:",
-                category.name
-            );
-
-            if (newName === null) return;
-
-            const cleanName = newName.trim();
-
-            if (!cleanName) {
-                alert("Category name cannot be empty.");
-                return;
-            }
-
-            const duplicate = categories.some(item =>
-                String(item.id) !== String(id) &&
-                item.name.toLowerCase() === cleanName.toLowerCase()
-            );
-
-            if (duplicate) {
-                alert("Another category already uses that name.");
-                return;
-            }
-
-            const { error } = await supabaseClient
-                .from("categories")
-                .update({ name: cleanName })
-                .eq("id", id);
-
-            if (error) {
-                alert("Unable to update category: " + error.message);
-                return;
-            }
-
-            // Update existing product text values too.
-            if (category.parent_id === null) {
-
-                const { error: productError } = await supabaseClient
-                    .from("products")
-                    .update({ category: cleanName })
-                    .eq("category", category.name);
-
-                if (productError) {
-                    alert(
-                        "Category renamed, but product category values could not be updated: " +
-                        productError.message
-                    );
-                }
-
+            if (!mainCategories.length) {
+                categoryList.innerHTML = "<p>No categories added yet.</p>";
             } else {
-
-                const { error: productError } = await supabaseClient
-                    .from("products")
-                    .update({ subcategory: cleanName })
-                    .eq("subcategory", category.name);
-
-                if (productError) {
-                    alert(
-                        "Subcategory renamed, but product values could not be updated: " +
-                        productError.message
+                categoryList.innerHTML = mainCategories.map((category) => {
+                    const children = state.categories.filter(
+                        (item) => item.parent_id === category.id
                     );
-                }
 
+                    return `
+                        <div class="category-card">
+                            <div class="category-card-header">
+                                <strong>${escapeHTML(category.name)}</strong>
+
+                                <div class="category-actions">
+                                    <button
+                                        type="button"
+                                        data-edit-category="${escapeHTML(category.id)}"
+                                    >Edit</button>
+
+                                    <button
+                                        type="button"
+                                        data-delete-category="${escapeHTML(category.id)}"
+                                    >Delete</button>
+                                </div>
+                            </div>
+
+                            <div class="category-children">
+                                ${
+                                    children.length
+                                        ? children.map((child) => `
+                                            <div class="subcategory-item">
+                                                <span>${escapeHTML(child.name)}</span>
+
+                                                <div>
+                                                    <button
+                                                        type="button"
+                                                        data-edit-subcategory="${escapeHTML(child.id)}"
+                                                    >Edit</button>
+
+                                                    <button
+                                                        type="button"
+                                                        data-delete-subcategory="${escapeHTML(child.id)}"
+                                                    >Delete</button>
+                                                </div>
+                                            </div>
+                                        `).join("")
+                                        : "<p>No subcategories.</p>"
+                                }
+                            </div>
+                        </div>
+                    `;
+                }).join("");
             }
+        }
+
+        if (subcategoryList) {
+            const subcategories = state.categories.filter(
+                (category) => category.parent_id
+            );
+
+            subcategoryList.innerHTML = subcategories.length
+                ? subcategories.map((category) => {
+                    const parent = state.categories.find(
+                        (item) => item.id === category.parent_id
+                    );
+
+                    return `
+                        <div class="subcategory-item">
+                            <span>
+                                ${escapeHTML(parent?.name || "Category")}
+                                / ${escapeHTML(category.name)}
+                            </span>
+                        </div>
+                    `;
+                }).join("")
+                : "<p>No subcategories added yet.</p>";
+        }
+    }
+
+async function deleteCategory(id) {
+    const category = state.categories.find(
+        (item) => String(item.id) === String(id)
+    );
+
+    if (!category) {
+        alert("Category not found. Please refresh and try again.");
+        return;
+    }
+
+    const isMainCategory = !category.parent_id;
+
+    const children = state.categories.filter(
+        (item) => String(item.parent_id) === String(category.id)
+    );
+
+    if (isMainCategory && children.length > 0) {
+        alert("Delete its subcategories first before deleting this category.");
+        return;
+    }
+
+    const message = isMainCategory
+        ? `Delete category "${category.name}"?`
+        : `Delete subcategory "${category.name}"?`;
+
+    if (!confirm(message)) return;
+
+    try {
+        const { data: products, error: productError } = await client
+            .from("products")
+            .select("id")
+            .eq(
+                isMainCategory ? "category" : "subcategory",
+                category.name
+            )
+            .limit(1);
+
+        if (productError) throw productError;
+
+        if (products && products.length > 0) {
+            alert("This category is assigned to a product. Reassign or remove that product first.");
+            return;
+        }
+
+        const { error } = await client
+            .from("categories")
+            .delete()
+            .eq("id", category.id);
+
+        if (error) throw error;
+
+        alert("Deleted successfully!");
+
+        resetCategoryForm();
+        resetSubcategoryForm();
+
+        await loadCategories();
+        await loadProducts();
+
+    } catch (error) {
+        console.error("Category delete error:", error);
+        alert(getErrorMessage(error));
+    }
+}
+
+
+    function resetCategoryForm() {
+        categoryForm?.reset();
+
+        if (categoryIdInput) categoryIdInput.value = "";
+
+        const button = $("saveCategoryButton");
+        if (button) button.textContent = "Save Category";
+
+        clearMessage(categoryMessage);
+    }
+
+    function resetSubcategoryForm() {
+        subcategoryForm?.reset();
+
+        if (subcategoryIdInput) subcategoryIdInput.value = "";
+
+        const button = $("saveSubcategoryButton");
+        if (button) button.textContent = "Save Subcategory";
+
+        clearMessage(subcategoryMessage);
+    }
+
+    categoryForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const name = categoryNameInput?.value.trim();
+        const id = categoryIdInput?.value;
+
+        if (!name) {
+            showMessage(categoryMessage, "Please enter a category name.");
+            return;
+        }
+
+        const button = $("saveCategoryButton");
+        setButtonLoading(button, true);
+
+        try {
+            let result;
+
+            if (id) {
+                result = await client
+                    .from("categories")
+                    .update({ name })
+                    .eq("id", id);
+            } else {
+                result = await client
+                    .from("categories")
+                    .insert({
+                        name,
+                        parent_id: null,
+                        is_active: true
+                    });
+            }
+
+            if (result.error) throw result.error;
+
+            resetCategoryForm();
+            showMessage(categoryMessage, "Category saved successfully.", "success");
 
             await loadCategories();
             await loadProducts();
 
+        } catch (error) {
+            console.error("Category save error:", error);
+            showMessage(categoryMessage, getErrorMessage(error));
+        } finally {
+            setButtonLoading(button, false);
+        }
+    });
+
+    subcategoryForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const parentId = subcategoryCategoryInput?.value;
+        const name = subcategoryNameInput?.value.trim();
+        const id = subcategoryIdInput?.value;
+
+        if (!parentId || !name) {
+            showMessage(
+                subcategoryMessage,
+                "Select a parent category and enter a subcategory name."
+            );
             return;
         }
 
+        const button = $("saveSubcategoryButton");
+        setButtonLoading(button, true);
 
-        // ==================================
-        // DELETE CATEGORY / SUBCATEGORY
-        // ==================================
+        try {
+            let result;
 
-        if (deleteButton) {
+            if (id) {
+                result = await client
+                    .from("categories")
+                    .update({ name, parent_id: parentId })
+                    .eq("id", id);
+            } else {
+                result = await client
+                    .from("categories")
+                    .insert({
+                        name,
+                        parent_id: parentId,
+                        is_active: true
+                    });
+            }
 
-            const id = deleteButton.dataset.deleteCategory;
+            if (result.error) throw result.error;
 
-            const category = categories.find(item =>
-                String(item.id) === String(id)
+            resetSubcategoryForm();
+            showMessage(
+                subcategoryMessage,
+                "Subcategory saved successfully.",
+                "success"
             );
-
-            if (!category) return;
-
-            const children = getSubcategories(category.id);
-
-            if (children.length > 0) {
-                alert(
-                    "This category still has subcategories. Delete those first."
-                );
-                return;
-            }
-
-            const column = category.parent_id === null
-                ? "category"
-                : "subcategory";
-
-            const { count, error: countError } = await supabaseClient
-                .from("products")
-                .select("id", { count: "exact", head: true })
-                .eq(column, category.name);
-
-            if (countError) {
-                alert("Unable to check products: " + countError.message);
-                return;
-            }
-
-            if (count > 0) {
-                alert(
-                    "This category is assigned to " + count +
-                    " product(s). Reassign or remove those products first."
-                );
-                return;
-            }
-
-            if (!confirm(
-                "Are you sure you want to delete " + category.name + "?"
-            )) {
-                return;
-            }
-
-            const { error } = await supabaseClient
-                .from("categories")
-                .delete()
-                .eq("id", id);
-
-            if (error) {
-                alert("Unable to delete category: " + error.message);
-                return;
-            }
 
             await loadCategories();
+            await loadProducts();
 
+        } catch (error) {
+            console.error("Subcategory save error:", error);
+            showMessage(subcategoryMessage, getErrorMessage(error));
+        } finally {
+            setButtonLoading(button, false);
         }
-
     });
 
-
-    // ======================================
-    // PRODUCT IMAGE PREVIEW
-    // ======================================
-
-    function clearImagePreviews() {
-        previewObjectURLs.forEach(url => URL.revokeObjectURL(url));
-        previewObjectURLs = [];
-    }
-
-    function renderImagePreviews() {
-        clearImagePreviews();
-
-        const images = [
-            ...existingProductImages,
-            ...selectedProductImages
-        ];
-
-        imagePreviewContainer.innerHTML = "";
-
-        images.forEach((image, index) => {
-            const imageURL = typeof image === "string"
-                ? image
-                : URL.createObjectURL(image);
-
-            if (typeof image !== "string") {
-                previewObjectURLs.push(imageURL);
-            }
-
-            const preview = document.createElement("div");
-            preview.className = "admin-image-preview";
-
-            preview.innerHTML = `
-                <img src="${escapeHTML(imageURL)}"
-                     alt="Product image ${index + 1}">
-                <span>${index === 0 ? "Main Image" : `Image ${index + 1}`}</span>
-                <button type="button" data-remove-image="${index}">
-                    Remove
-                </button>
-            `;
-
-            imagePreviewContainer.appendChild(preview);
-        });
-    }
-
-    productImage.addEventListener("change", function () {
-        const files = Array.from(productImage.files || []);
-
-        const allowedTypes = [
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-        ];
-
-        if (files.some(file => !allowedTypes.includes(file.type))) {
-            showMessage(
-                productMessage,
-                "Please choose only JPG, PNG or WEBP images.",
-                true
-            );
-
-            productImage.value = "";
-            return;
-        }
-
-        if (existingProductImages.length + selectedProductImages.length + files.length > 5) {
-            showMessage(
-                productMessage,
-                "You can add a maximum of 5 images per product.",
-                true
-            );
-
-            productImage.value = "";
-            return;
-        }
-
-        selectedProductImages.push(...files);
-
-        productImage.value = "";
-
-        renderImagePreviews();
-
-        showMessage(productMessage, "Images selected successfully.");
-    });
-
-    imagePreviewContainer.addEventListener("click", function (event) {
-        const removeButton = event.target.closest("[data-remove-image]");
-
-        if (!removeButton) return;
-
-        const index = Number(removeButton.dataset.removeImage);
-
-        if (index < existingProductImages.length) {
-            existingProductImages.splice(index, 1);
-        } else {
-            selectedProductImages.splice(
-                index - existingProductImages.length,
-                1
-            );
-        }
-
-        renderImagePreviews();
-    });
-
-    // ======================================
-    // UPLOAD PRODUCT IMAGE
-    // ======================================
-
-    async function uploadProductImage(file) {
-
-        const extension = file.name.split(".").pop().toLowerCase();
-
-        const filePath =
-            "products/" + Date.now() + "-" +
-            Math.random().toString(36).slice(2) +
-            "." + extension;
-
-        const { error } = await supabaseClient.storage
-            .from("product-images")
-            .upload(filePath, file);
-
-        if (error) {
-            throw new Error("Image upload failed: " + error.message);
-        }
-
-        const { data } = supabaseClient.storage
-            .from("product-images")
-            .getPublicUrl(filePath);
-
-        return data.publicUrl;
-
-    }
-
-        // ======================================
-    // COLOUR VARIANT EDITOR
-    // ======================================
-
-    function renderColorVariants() {
-
-        colorVariantsList.innerHTML = "";
-
-        colorVariants.forEach(function (variant, index) {
-
-            const row = document.createElement("div");
-            row.className = "color-variant-row";
-
-            row.innerHTML = `
-                <div>
-                    <label>Colour Name</label>
-                    <input
-                        type="text"
-                        class="variant-name"
-                        value="${variant.name || ""}"
-                        placeholder="Example: Black"
-                    >
-                </div>
-
-                <div>
-                    <label>Choose Colour</label>
-                    <input
-                        type="color"
-                        class="variant-hex"
-                        value="${variant.hex || "#000000"}"
-                    >
-                </div>
-
-                <div>
-                    <label>Variant Image</label>
-                    <input
-                        type="file"
-                        class="variant-image"
-                        accept="image/jpeg,image/png,image/webp"
-                    >
-                    <p class="variant-image-status">
-                        ${variant.image_url ? "Existing image available" : "No image selected"}
-                    </p>
-                </div>
-
-                <button type="button" class="remove-variant">
-                    Remove
-                </button>
-            `;
-
-            row.querySelector(".variant-name").addEventListener("input", function () {
-                colorVariants[index].name = this.value;
-            });
-
-            row.querySelector(".variant-hex").addEventListener("input", function () {
-                colorVariants[index].hex = this.value;
-            });
-
-            row.querySelector(".variant-image").addEventListener("change", function () {
-                colorVariants[index].file = this.files[0] || null;
-
-                row.querySelector(".variant-image-status").textContent =
-                    this.files[0]
-                        ? this.files[0].name
-                        : "No new image selected";
-            });
-
-            row.querySelector(".remove-variant").addEventListener("click", function () {
-                colorVariants.splice(index, 1);
-                renderColorVariants();
-            });
-
-            colorVariantsList.appendChild(row);
-
-        });
-
-    }
-
-    // Add colour option
-
-    addColorVariantButton.addEventListener("click", function () {
-
-        colorVariants.push({
-            name: "",
-            hex: "#000000",
-            image_url: "",
-            file: null
-        });
-
-        renderColorVariants();
-
-    });
-
-    // Show or hide colour editor
-
-    enableColorVariants.addEventListener("change", function () {
-
-        colorVariantsEditor.hidden = !this.checked;
-
-        if (!this.checked) {
-            colorVariants = [];
-            renderColorVariants();
-        }
-
-    });
-
-
-    // ======================================
-    // ADD / UPDATE PRODUCT
-    // ======================================
+    $("cancelCategoryEdit")?.addEventListener("click", resetCategoryForm);
+    $("cancelSubcategoryEdit")?.addEventListener("click", resetSubcategoryForm);
 
     
-productForm.addEventListener("submit", async function (event) {
+categoryList?.addEventListener("click", async (event) => {
+    const target = event.target instanceof Element
+        ? event.target
+        : event.target.parentElement;
 
-    event.preventDefault();
+    if (!target) return;
 
-    saveProductButton.disabled = true;
-    showMessage(productMessage, "Saving product...");
+    const editButton = target.closest("[data-edit-category]");
+    const deleteButton = target.closest("[data-delete-category]");
+    const editSubButton = target.closest("[data-edit-subcategory]");
+    const deleteSubButton = target.closest("[data-delete-subcategory]");
 
-    try {
-
-        const selectedCategory = productCategory.value;
-        const selectedSubcategory = productSubcategory.value;
-
-        if (!selectedCategory) {
-            throw new Error("Please select a category.");
-        }
-
-        const mrp = Number(productMRP.value);
-        const sellingPrice = Number(productPrice.value);
-
-        if (mrp <= 0 || sellingPrice <= 0 || sellingPrice > mrp) {
-            throw new Error(
-                "MRP must be greater than or equal to the selling price."
-            );
-        }
-
-        // Prepare colour variants
-        let finalColorVariants = [];
-
-        if (enableColorVariants.checked) {
-
-            if (colorVariants.length === 0) {
-                throw new Error("Please add at least one colour option.");
-            }
-
-            for (const variant of colorVariants) {
-
-                if (!variant.name.trim()) {
-                    throw new Error("Please enter a name for every colour.");
-                }
-
-                if (!variant.file && !variant.image_url) {
-                    throw new Error(
-                        "Please upload an image for " + variant.name + "."
-                    );
-                }
-            }
-
-            finalColorVariants = await Promise.all(
-                colorVariants.map(async function (variant) {
-
-                    let imageURL = variant.image_url || "";
-
-                    if (variant.file) {
-                        imageURL = await uploadProductImage(variant.file);
-                    }
-
-                    return {
-                        name: variant.name.trim(),
-                        hex: variant.hex || "#000000",
-                        image_url: imageURL
-                    };
-
-                })
-            );
-        }
-
-        // Upload main product images
-        const uploadedImageURLs = await Promise.all(
-            selectedProductImages.map(file => uploadProductImage(file))
+    if (editButton) {
+        const category = state.categories.find(
+            (item) => String(item.id) === editButton.dataset.editCategory
         );
 
-        const finalImageURLs = [
-            ...existingProductImages,
-            ...uploadedImageURLs
-        ];
+        if (!category) return;
 
-        const imageURL = finalImageURLs[0] || null;
+        categoryIdInput.value = category.id;
+        categoryNameInput.value = category.name;
 
-        const productData = {
-            name: productName.value.trim(),
-            category: selectedCategory,
-            subcategory: selectedSubcategory || null,
-            description: productDescription.value.trim(),
-            mrp: mrp,
-            price: sellingPrice,
-            stock: Number(productStock.value),
-            image_url: imageURL,
-            image_urls: finalImageURLs,
-            color_variants: finalColorVariants,
-            is_active: productActive.checked
-        };
-
-        if (!productData.name) {
-            throw new Error("Please enter a product name.");
-        }
-
-        if (!Number.isFinite(productData.price) || productData.price < 0) {
-            throw new Error("Please enter a valid price.");
-        }
-
-        if (!Number.isInteger(productData.stock) || productData.stock < 0) {
-            throw new Error("Please enter a valid stock quantity.");
-        }
-
-        let error;
-
-        if (productId.value) {
-
-            const result = await supabaseClient
-                .from("products")
-                .update(productData)
-                .eq("id", productId.value);
-
-            error = result.error;
-
-        } else {
-
-            const result = await supabaseClient
-                .from("products")
-                .insert(productData);
-
-            error = result.error;
-
-        }
-
-        if (error) {
-            throw new Error(error.message);
-        }
-
-        showMessage(
-            productMessage,
-            productId.value
-                ? "Product updated successfully!"
-                : "Product added successfully!"
-        );
-
-        resetProductForm();
-
-        await loadProducts();
-
-    } catch (error) {
-
-        console.error("Product save error:", error);
-        showMessage(productMessage, error.message, true);
-
-    } finally {
-
-        saveProductButton.disabled = false;
-
-    }
-
-});
-
-
-    // ======================================
-    // RESET PRODUCT FORM
-    // ======================================
-
-    
-function resetProductForm() {
-    productForm.reset();
-
-    productId.value = "";
-    editingProduct = null;
-
-    existingProductImages = [];
-    selectedProductImages = [];
-
-    clearImagePreviews();
-    imagePreviewContainer.innerHTML = "";
-
-    productSubcategory.innerHTML =
-        '<option value="">Select subcategory</option>';
-
-    productActive.checked = true;
-
-    // Reset colour variants
-    document.getElementById("enableColorVariants").checked = false;
-    document.getElementById("colorVariantsEditor").hidden = true;
-    document.getElementById("colorVariantsList").innerHTML = "";
-
-    saveProductButton.textContent = "Add Product";
-    cancelEditButton.hidden = true;
-}
-    // ======================================
-    // LOAD PRODUCTS
-    // ======================================
-
-    async function loadProducts() {
-
-        productList.textContent = "Loading products...";
-
-        const { data, error } = await supabaseClient
-            .from("products")
-            .select("*")
-            .order("created_at", { ascending: false });
-
-        if (error) {
-            productList.textContent =
-                "Unable to load products: " + error.message;
-            return;
-        }
-
-        products = data || [];
-
-        renderProductList();
-
-    }
-
-
-    // ======================================
-    // DISPLAY PRODUCTS
-    // ======================================
-
-    
-
-
-function renderProductList() {
-
-    if (products.length === 0) {
-        productList.innerHTML = "<p>No products added yet.</p>";
+        $("saveCategoryButton").textContent = "Update Category";
+        categoryForm?.scrollIntoView({ behavior: "smooth" });
         return;
     }
 
-    productList.innerHTML = products.map(function (product) {
+    if (editSubButton) {
+        const category = state.categories.find(
+            (item) => String(item.id) === editSubButton.dataset.editSubcategory
+        );
 
-        const price = Number(product.price || 0);
-        const mrp = Number(product.mrp ?? product.price ?? 0);
-        const stock = Number(product.stock || 0);
+        if (!category) return;
 
-        const discount = mrp > price && mrp > 0
-            ? Math.round(((mrp - price) / mrp) * 100)
-            : 0;
+        subcategoryIdInput.value = category.id;
+        subcategoryCategoryInput.value = String(category.parent_id);
+        subcategoryNameInput.value = category.name;
 
-        return `
-            <div class="product-admin-card">
+        $("saveSubcategoryButton").textContent = "Update Subcategory";
+        subcategoryForm?.scrollIntoView({ behavior: "smooth" });
+        return;
+    }
 
-                <div class="product-admin-image">
-                    ${
-                        product.image_url
-                            ? `<img
-                                src="${escapeHTML(product.image_url)}"
-                                alt="${escapeHTML(product.name)}"
-                                loading="lazy"
-                            >`
-                            : `<div class="no-product-image">No Image</div>`
-                    }
-                </div>
+    if (deleteButton) {
+        await deleteCategory(deleteButton.dataset.deleteCategory);
+        return;
+    }
 
-                <div class="product-admin-info">
-
-                    <h3>${escapeHTML(product.name)}</h3>
-
-                    <p class="admin-product-price">
-                        ₹${price.toFixed(2)}
-                    </p>
-
-                    ${
-                        mrp > price
-                            ? `<p>
-                                MRP: <del>₹${mrp.toFixed(2)}</del>
-                                <strong>(${discount}% OFF)</strong>
-                               </p>`
-                            : `<p>MRP: ₹${mrp.toFixed(2)}</p>`
-                    }
-
-                    <p>
-                        ${escapeHTML(product.category)}
-                        ${product.subcategory
-                            ? " / " + escapeHTML(product.subcategory)
-                            : ""}
-                    </p>
-
-                    <p>
-                        Stock:
-                        <strong>${stock}</strong>
-                    </p>
-
-                    <span class="product-admin-status ${
-                        product.is_active ? "visible" : "hidden"
-                    }">
-                        ${product.is_active ? "Visible" : "Hidden"}
-                    </span>
-
-                </div>
-
-                <div class="product-admin-actions">
-
-                    <button type="button"
-                        data-edit-product="${escapeHTML(product.id)}">
-                        Edit
-                    </button>
-
-                    <button type="button"
-                        class="delete-product-button"
-                        data-delete-product="${escapeHTML(product.id)}">
-                        Delete
-                    </button>
-
-                </div>
+    if (deleteSubButton) {
+        await deleteCategory(deleteSubButton.dataset.deleteSubcategory);
+    }
+});
 
 
+    // ==========================================
+    // PRODUCTS - IMAGE MANAGEMENT
+    // ==========================================
+
+    const productForm = $("productForm");
+    const productMessage = $("productMessage");
+    const productList = $("productList");
+    const productImageInput = $("productImage");
+
+    function revokePreviewURLs() {
+        state.previewObjectURLs.forEach((url) => URL.revokeObjectURL(url));
+        state.previewObjectURLs = [];
+    }
+
+    function getProductImages(product) {
+        const images = Array.isArray(product.image_urls)
+            ? product.image_urls.filter(Boolean)
+            : [];
+
+        if (!images.length && product.image_url) {
+            images.push(product.image_url);
+        }
+
+        return [...new Set(images)].slice(0, MAX_PRODUCT_IMAGES);
+    }
+
+    function renderImagePreviews() {
+        const container = $("imagePreviewContainer");
+        const preview = $("imagePreview");
+
+        if (!container || !preview) return;
+
+        revokePreviewURLs();
+
+        const existing = state.existingProductImages.map((url) => ({
+            url,
+            existing: true
+        }));
+
+        const selected = state.selectedProductImages.map((file) => {
+            const url = URL.createObjectURL(file);
+            state.previewObjectURLs.push(url);
+
+            return {
+                url,
+                existing: false,
+                fileName: file.name
+            };
+        });
+
+        const images = [...existing, ...selected];
+
+        preview.innerHTML = images.map((image, index) => `
+            <div class="admin-image-preview">
+                <img src="${escapeHTML(image.url)}" alt="Product image ${index + 1}">
+
+                <button
+                    type="button"
+                    data-remove-image="${index}"
+                    aria-label="Remove image"
+                >×</button>
             </div>
-        `;
+        `).join("");
 
-    }).join("");
+        container.hidden = images.length === 0;
 
-}
+        const help = $("imageHelp");
+        if (help) {
+            help.textContent = `${images.length}/${MAX_PRODUCT_IMAGES} images selected.`;
+        }
+    }
 
+    productImageInput?.addEventListener("change", () => {
+        const files = Array.from(productImageInput.files || []);
 
-    // ======================================
-    // EDIT / DELETE PRODUCTS
-    // ======================================
+        const currentCount =
+            state.existingProductImages.length +
+            state.selectedProductImages.length;
 
-    productList.addEventListener("click", async function (event) {
-console.log("PRODUCT LIST CLICKED", event.target);
+        for (const file of files) {
+            if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+                showMessage(productMessage, "Use JPG, PNG or WEBP images only.");
+                continue;
+            }
+
+            const count =
+                state.existingProductImages.length +
+                state.selectedProductImages.length;
+
+            if (count >= MAX_PRODUCT_IMAGES) {
+                showMessage(productMessage, "You can add up to 5 product images.");
+                break;
+            }
+
+            if (currentCount + state.selectedProductImages.length >= MAX_PRODUCT_IMAGES) {
+                break;
+            }
+
+            state.selectedProductImages.push(file);
+        }
+
+        productImageInput.value = "";
+        renderImagePreviews();
+    });
+
+    $("imagePreview")?.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-remove-image]");
+        if (!button) return;
+
+        const index = Number(button.dataset.removeImage);
+
+        if (index < state.existingProductImages.length) {
+            state.existingProductImages.splice(index, 1);
+        } else {
+            const selectedIndex = index - state.existingProductImages.length;
+            state.selectedProductImages.splice(selectedIndex, 1);
+        }
+
+        renderImagePreviews();
+    });
+
+    async function uploadProductImages() {
+        const uploadedURLs = [];
+
+        for (const file of state.selectedProductImages) {
+            const extension = file.name.split(".").pop().toLowerCase();
+            const fileName = `products/${Date.now()}-${Math.random()
+                .toString(36).slice(2)}.${extension}`;
+
+            const { error } = await client.storage
+                .from("product-images")
+                .upload(fileName, file, {
+                    cacheControl: "3600",
+                    upsert: false
+                });
+
+            if (error) throw error;
+
+            const { data } = client.storage
+                .from("product-images")
+                .getPublicUrl(fileName);
+
+            if (data?.publicUrl) {
+                uploadedURLs.push(data.publicUrl);
+            }
+        }
+
+        return uploadedURLs;
+    }
+
+    // ==========================================
+    // PRODUCTS - COLOUR VARIANTS
+    // ==========================================
+
+    function renderColorVariants() {
+        const list = $("colorVariantsList");
+        if (!list) return;
+
+        list.innerHTML = state.colorVariants.map((variant, index) => `
+            <div class="color-variant-row">
+                <input
+                    type="text"
+                    value="${escapeHTML(variant.name || "")}"
+                    placeholder="Variant name"
+                    data-variant-name="${index}"
+                >
+
+                <input
+                    type="color"
+                    value="${escapeHTML(variant.color || "#C6A46A")}"
+                    data-variant-color="${index}"
+                    aria-label="Variant colour"
+                >
+
+                <button
+                    type="button"
+                    data-remove-variant="${index}"
+                >Remove</button>
+            </div>
+        `).join("");
+    }
+
+    $("enableColorVariants")?.addEventListener("change", (event) => {
+        const editor = $("colorVariantsEditor");
+        if (editor) editor.hidden = !event.target.checked;
+    });
+
+    $("addColorVariantButton")?.addEventListener("click", () => {
+        state.colorVariants.push({
+            name: "",
+            color: "#C6A46A"
+        });
+
+        renderColorVariants();
+    });
+
+    $("colorVariantsList")?.addEventListener("input", (event) => {
+        const nameIndex = event.target.dataset.variantName;
+        const colorIndex = event.target.dataset.variantColor;
+
+        if (nameIndex !== undefined) {
+            state.colorVariants[Number(nameIndex)].name = event.target.value;
+        }
+
+        if (colorIndex !== undefined) {
+            state.colorVariants[Number(colorIndex)].color = event.target.value;
+        }
+    });
+
+    $("colorVariantsList")?.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-remove-variant]");
+        if (!button) return;
+
+        state.colorVariants.splice(Number(button.dataset.removeVariant), 1);
+        renderColorVariants();
+    });
+
+    // ==========================================
+    // PRODUCTS - LOAD AND RENDER
+    // ==========================================
+
+    async function loadProducts() {
+        try {
+            const { data, error } = await client
+                .from("products")
+                .select("*")
+                .order("created_at", { ascending: false });
+
+            if (error) throw error;
+
+            state.products = data || [];
+            renderProducts();
+            await updateOverview();
+
+        } catch (error) {
+            console.error("Product loading error:", error);
+            showMessage(productMessage, getErrorMessage(error));
+        }
+    }
+
+    function renderProducts() {
+        if (!productList) return;
+
+        if (!state.products.length) {
+            productList.innerHTML = "<p>No products added yet.</p>";
+            return;
+        }
+
+        productList.innerHTML = state.products.map((product) => {
+            const images = getProductImages(product);
+            const image = images[0] || "";
+
+            return `
+                <div class="product-card">
+                    ${
+                        image
+                            ? `<img src="${escapeHTML(image)}" alt="${escapeHTML(product.name)}">`
+                            : `<div class="product-image-placeholder">No image</div>`
+                    }
+
+                    <div class="product-card-content">
+                        <h3>${escapeHTML(product.name)}</h3>
+
+                        <p>${escapeHTML(product.category || "")}
+                            ${product.subcategory ? `/ ${escapeHTML(product.subcategory)}` : ""}
+                        </p>
+
+                        <p>Price: ${formatCurrency(product.price)}</p>
+                        <p>Stock: ${Number(product.stock) || 0}</p>
+
+                        <p>
+                            Status:
+                            ${product.is_active ? "Active" : "Inactive"}
+                        </p>
+
+                        <div class="product-card-actions">
+                            <button
+                                type="button"
+                                data-edit-product="${escapeHTML(product.id)}"
+                            >Edit</button>
+
+                            <button
+                                type="button"
+                                data-delete-product="${escapeHTML(product.id)}"
+                            >Delete</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    function resetProductForm() {
+        productForm?.reset();
+
+        if ($("productId")) $("productId").value = "";
+
+        state.existingProductImages = [];
+        state.selectedProductImages = [];
+        state.colorVariants = [];
+
+        revokePreviewURLs();
+        renderImagePreviews();
+        renderColorVariants();
+
+        if ($("colorVariantsEditor")) {
+            $("colorVariantsEditor").hidden = true;
+        }
+
+        if ($("saveProductButton")) {
+            $("saveProductButton").textContent = "Save Product";
+        }
+
+        if ($("productActive")) {
+            $("productActive").checked = true;
+        }
+
+        clearMessage(productMessage);
+        updateProductSubcategoryDropdown();
+    }
+
+    $("cancelEditButton")?.addEventListener("click", resetProductForm);
+
+    productList?.addEventListener("click", async (event) => {
         const editButton = event.target.closest("[data-edit-product]");
         const deleteButton = event.target.closest("[data-delete-product]");
 
         if (editButton) {
-
-            const id = editButton.dataset.editProduct;
-
-            const product = products.find(item =>
-                String(item.id) === String(id)
+            const product = state.products.find(
+                (item) => String(item.id) === editButton.dataset.editProduct
             );
 
-            if (!product) return;
-
-            editingProduct = product;
-
-            productId.value = product.id;
-            productName.value = product.name || "";
-            productCategory.value = product.category || "";
-
-            updateProductSubcategories(product.subcategory || "");
-
-            productDescription.value = product.description || "";
-            productPrice.value = product.price ?? "";
-            productMRP.value = product.mrp ?? product.price ?? "";
-            productStock.value = product.stock ?? "";
-            productActive.checked = product.is_active !== false;
-            // Restore saved colour variants
-colorVariants = Array.isArray(product.color_variants)
-    ? product.color_variants.map(function (variant) {
-        return {
-            name: variant.name || "",
-            hex: variant.hex || "#000000",
-            image_url: variant.image_url || "",
-            file: null
-        };
-    })
-    : [];
-
-enableColorVariants.checked = colorVariants.length > 0;
-
-colorVariantsEditor.hidden = !enableColorVariants.checked;
-
-renderColorVariants();
-
-            
-            productImage.value = "";
-
-            existingProductImages = Array.isArray(product.image_urls)
-                ? [...product.image_urls]
-                : (product.image_url ? [product.image_url] : []);
-
-            selectedProductImages = [];
-
-            renderImagePreviews();
-
-
-            saveProductButton.textContent = "Update Product";
-            cancelEditButton.hidden = false;
-
-            showMessage(productMessage, "Editing " + product.name);
-
-            document.querySelector('[data-section="products"]').click();
-
-            window.scrollTo({ top: 0, behavior: "smooth" });
-
-            return;
+            if (product) editProduct(product);
         }
 
-
         if (deleteButton) {
+            await deleteProduct(deleteButton.dataset.deleteProduct);
+        }
+    });
 
-            const id = deleteButton.dataset.deleteProduct;
+    function editProduct(product) {
+        $("productId").value = product.id;
+        $("productName").value = product.name || "";
 
-            const product = products.find(item =>
-                String(item.id) === String(id)
-            );
+        $("productCategory").value = product.category || "";
+        updateProductSubcategoryDropdown(product.subcategory || "");
 
-            if (!product) return;
+        $("productMRP").value = product.mrp ?? "";
+        $("productPrice").value = product.price ?? "";
+        $("productStock").value = product.stock ?? 0;
+        $("productDescription").value = product.description || "";
+        $("productActive").checked = product.is_active !== false;
 
-            if (!confirm("Delete " + product.name + "?")) {
-                return;
-            }
+        state.existingProductImages = getProductImages(product);
+        state.selectedProductImages = [];
 
-            const { error } = await supabaseClient
+        state.colorVariants = Array.isArray(product.color_variants)
+            ? product.color_variants.map((variant) => ({ ...variant }))
+            : [];
+
+        $("enableColorVariants").checked = state.colorVariants.length > 0;
+        $("colorVariantsEditor").hidden = state.colorVariants.length === 0;
+
+        renderImagePreviews();
+        renderColorVariants();
+
+        $("saveProductButton").textContent = "Update Product";
+
+        productForm?.scrollIntoView({ behavior: "smooth" });
+        clearMessage(productMessage);
+    }
+
+    async function deleteProduct(id) {
+        if (!confirm("Are you sure you want to delete this product?")) return;
+
+        try {
+            const { error } = await client
                 .from("products")
                 .delete()
                 .eq("id", id);
 
-            if (error) {
-                alert("Unable to delete product: " + error.message);
-                return;
-            }
-
-            if (editingProduct && String(editingProduct.id) === String(id)) {
-                resetProductForm();
-            }
+            if (error) throw error;
 
             await loadProducts();
 
-            showMessage(productMessage, "Product deleted successfully.");
+        } catch (error) {
+            console.error("Product delete error:", error);
+            alert(getErrorMessage(error));
+        }
+    }
 
+    // ==========================================
+    // PRODUCTS - SAVE
+    // ==========================================
+
+    productForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const id = $("productId").value;
+        const name = $("productName").value.trim();
+        const category = $("productCategory").value;
+        const subcategory = $("productSubcategory").value || null;
+
+        const price = Number($("productPrice").value);
+        const enteredMRP = $("productMRP").value.trim();
+        const mrp = enteredMRP === "" ? price : Number(enteredMRP);
+
+        const stock = Number($("productStock").value);
+        const description = $("productDescription").value.trim();
+
+        if (!name || !category) {
+            showMessage(productMessage, "Enter a product name and select a category.");
+            return;
         }
 
+        if (!Number.isFinite(price) || price <= 0) {
+            showMessage(productMessage, "Enter a valid selling price.");
+            return;
+        }
+
+        if (!Number.isFinite(mrp) || mrp < price) {
+            showMessage(productMessage, "MRP must be equal to or higher than the selling price.");
+            return;
+        }
+
+        if (!Number.isInteger(stock) || stock < 0) {
+            showMessage(productMessage, "Stock must be a whole number and cannot be negative.");
+            return;
+        }
+
+        if (
+            state.existingProductImages.length +
+            state.selectedProductImages.length > MAX_PRODUCT_IMAGES
+        ) {
+            showMessage(productMessage, "A maximum of 5 product images is allowed.");
+            return;
+        }
+
+        const button = $("saveProductButton");
+        setButtonLoading(button, true, "Saving product...");
+
+        try {
+            const uploadedURLs = await uploadProductImages();
+
+            const imageURLs = [
+                ...state.existingProductImages,
+                ...uploadedURLs
+            ].slice(0, MAX_PRODUCT_IMAGES);
+
+            const variants = $("enableColorVariants").checked
+                ? state.colorVariants
+                    .filter((variant) => variant.name?.trim())
+                    .map((variant) => ({
+                        name: variant.name.trim(),
+                        color: variant.color || "#C6A46A",
+                        image_url: variant.image_url || null
+                    }))
+                : [];
+
+            const productData = {
+                name,
+                category,
+                subcategory,
+                description,
+                mrp,
+                price,
+                stock,
+                image_url: imageURLs[0] || null,
+                image_urls: imageURLs,
+                color_variants: variants,
+                is_active: $("productActive").checked
+            };
+
+            let result;
+
+            if (id) {
+                result = await client
+                    .from("products")
+                    .update(productData)
+                    .eq("id", id);
+            } else {
+                result = await client
+                    .from("products")
+                    .insert(productData);
+            }
+
+            if (result.error) throw result.error;
+
+            resetProductForm();
+            showMessage(productMessage, "Product saved successfully.", "success");
+
+            await loadProducts();
+
+        } catch (error) {
+            console.error("Product save error:", error);
+            showMessage(productMessage, getErrorMessage(error));
+        } finally {
+            setButtonLoading(button, false);
+        }
     });
 
+    // ==========================================
+    // ORDERS
+    // ==========================================
 
-    // ======================================
-    // ORDERS MANAGEMENT
-    // ======================================
+    const ordersList = $("ordersList");
+    const ordersMessage = $("ordersMessage");
 
-    const ordersList = document.getElementById("ordersList");
-    const ordersMessage = document.getElementById("ordersMessage");
-    const refreshOrdersButton = document.getElementById("refreshOrdersButton");
-
-    const orderStatuses = [
+    const ORDER_STATUSES = [
         "Pending",
         "Confirmed",
         "Processing",
@@ -1265,529 +1201,781 @@ renderColorVariants();
         "Cancelled"
     ];
 
-    let orders = [];
-
     function formatOrderItems(items) {
-    if (typeof items === "string") {
-        try {
-            items = JSON.parse(items);
-        } catch {
-            return "Unable to read product details.";
-        }
-    }
+        if (!Array.isArray(items)) return "Order items unavailable.";
 
-    if (!Array.isArray(items) || items.length === 0) {
-        return "No item details available.";
-    }
-
-    return items.map(item => {
-        const name = escapeHTML(item.name || "Product");
-        const quantity = Number(item.quantity || 0);
-        const price = Number(item.price || 0);
-        const subtotal = quantity * price;
-
-        return `${name} × ${quantity} — ₹${subtotal.toFixed(2)}`;
-    }).join("\n");
-}
-
-    function renderOrders() {
-        document.getElementById("totalOrders").textContent = orders.length;
-
-        document.getElementById("pendingOrders").textContent =
-            orders.filter(order => order.status === "Pending").length;
-
-        document.getElementById("deliveredOrders").textContent =
-            orders.filter(order => order.status === "Delivered").length;
-
-        if (orders.length === 0) {
-            ordersList.innerHTML = "<p>No orders received yet.</p>";
-            return;
-        }
-
-        ordersList.innerHTML = orders.map(order => {
-            const currentStatus = order.status || "Pending";
-
-            const statusOptions = [...new Set([
-                ...orderStatuses,
-                currentStatus
-            ])];
+        return items.map((item) => {
+            const name = escapeHTML(item.name || item.product_name || "Product");
+            const quantity = Number(item.quantity) || 1;
+            const price = Number(item.price) || 0;
 
             return `
-                <div class="order-card">
-                    <h3>Order #${escapeHTML(order.id)}</h3>
-
-                    <p><strong>Customer:</strong> ${escapeHTML(order.name)}</p>
-                    <p><strong>Phone:</strong> ${escapeHTML(order.phone)}</p>
-
-                    <p><strong>Address:</strong>
-                        ${escapeHTML(order.address)},
-                        ${escapeHTML(order.customer_city)},
-                        ${escapeHTML(order.customer_pin_code)}
-                    </p>
-
-                    <h4>Ordered Products</h4>
-                    <div class="ordered-products">
-                        ${formatOrderItems(order.items).split("\n").map(item => `
-                            <p>${item}</p>
-                        `).join("")}
-                    </div>
-
-                    <p>Subtotal: ₹${Number(order.subtotal || 0).toFixed(2)}</p>
-                    <p>Coupon: ${escapeHTML(order.coupon_code || "None")}</p>
-                    <p>Discount: ₹${Number(order.discount_amount || 0).toFixed(2)}</p>
-                    <p>Delivery: ₹${Number(order.delivery_fee || 0).toFixed(2)}</p>
-
-                    <h3>Total: ₹${Number(order.total || 0).toFixed(2)}</h3>
-
-                    <p><strong>Order Date:</strong>
-                        ${order.created_at
-                            ? escapeHTML(new Date(order.created_at).toLocaleString())
-                            : "Not available"}
-                    </p>
-
-                    <label>Order Status</label>
-
-                    <select data-order-status="${escapeHTML(order.id)}">
-                        ${statusOptions.map(status => `
-                            <option value="${escapeHTML(status)}"
-                                ${status === currentStatus ? "selected" : ""}>
-                                ${escapeHTML(status)}
-                            </option>
-                        `).join("")}
-                    </select>
+                <div class="order-item">
+                    <span>${name} × ${quantity}</span>
+                    <span>${formatCurrency(price * quantity)}</span>
                 </div>
             `;
         }).join("");
     }
 
     async function loadOrders() {
-        ordersList.textContent = "Loading orders...";
+        try {
+            const { data, error } = await client
+                .from("orders")
+                .select("*")
+                .order("created_at", { ascending: false });
 
-        const { data, error } = await supabaseClient
-            .from("orders")
-            .select("*")
-            .order("created_at", { ascending: false });
+            if (error) throw error;
 
-        if (error) {
-            ordersList.textContent =
-                "Unable to load orders: " + error.message;
-            return;
+            state.orders = data || [];
+
+            renderOrders();
+            updateOrderSummary();
+            await updateOverview();
+
+        } catch (error) {
+            console.error("Order loading error:", error);
+            showMessage(ordersMessage, getErrorMessage(error));
         }
-
-        orders = data || [];
-        renderOrders();
     }
 
-    refreshOrdersButton.addEventListener("click", loadOrders);
+    function updateOrderSummary() {
+        const total = state.orders.length;
 
-    const ordersNavButton = document.querySelector(
-        '[data-section="orders"]'
-    );
+        const pending = state.orders.filter(
+            (order) => String(order.status).toLowerCase() === "pending"
+        ).length;
 
-    ordersNavButton.addEventListener("click", loadOrders);
+        const delivered = state.orders.filter(
+            (order) => String(order.status).toLowerCase() === "delivered"
+        ).length;
 
-    ordersList.addEventListener("change", async function (event) {
-        const statusSelect = event.target.closest("[data-order-status]");
+        if ($("totalOrders")) $("totalOrders").textContent = total;
+        if ($("pendingOrders")) $("pendingOrders").textContent = pending;
+        if ($("deliveredOrders")) $("deliveredOrders").textContent = delivered;
+    }
 
-        if (!statusSelect) return;
+    function renderOrders() {
+        if (!ordersList) return;
 
-        const orderId = statusSelect.dataset.orderStatus;
-        const newStatus = statusSelect.value;
-
-        statusSelect.disabled = true;
-
-        const { error } = await supabaseClient
-            .from("orders")
-            .update({ status: newStatus })
-            .eq("id", orderId);
-
-        statusSelect.disabled = false;
-
-        if (error) {
-            alert("Unable to update order status: " + error.message);
-            await loadOrders();
+        if (!state.orders.length) {
+            ordersList.innerHTML = "<p>No orders yet.</p>";
             return;
         }
 
-        const order = orders.find(item =>
-            String(item.id) === String(orderId)
-        );
+        ordersList.innerHTML = state.orders.map((order) => {
+            const status = String(order.status || "Pending");
+            const safeStatus = ORDER_STATUSES.includes(status)
+                ? status
+                : "Pending";
 
-        if (order) {
-            order.status = newStatus;
+            return `
+                <div class="order-card">
+                    <div class="order-card-header">
+                        <div>
+                            <h3>Order #${escapeHTML(order.id)}</h3>
+                            <p>${formatDate(order.created_at)}</p>
+                        </div>
+
+                        <span class="order-status">
+                            ${escapeHTML(status)}
+                        </span>
+                    </div>
+
+                    <div class="order-customer-details">
+                        <p><strong>Customer:</strong> ${escapeHTML(order.customer_name)}</p>
+                        <p><strong>Phone:</strong> ${escapeHTML(order.customer_phone)}</p>
+                        <p><strong>Address:</strong> ${escapeHTML(order.customer_address)}</p>
+                        <p><strong>City:</strong> ${escapeHTML(order.customer_city)}</p>
+                        <p><strong>PIN Code:</strong> ${escapeHTML(order.customer_pincode)}</p>
+                    </div>
+
+                    <div class="order-items">
+                        <strong>Items</strong>
+                        ${formatOrderItems(order.items)}
+                    </div>
+
+                    <div class="order-total-details">
+                        <p>
+                            <span>Subtotal</span>
+                            <strong>${formatCurrency(order.subtotal)}</strong>
+                        </p>
+
+                        ${
+                            order.coupon_code
+                                ? `<p><span>Coupon (${escapeHTML(order.coupon_code)})</span>
+                                    <strong>−${formatCurrency(order.discount_amount)}</strong></p>`
+                                : ""
+                        }
+
+                        <p class="order-grand-total">
+                            <span>Order Total</span>
+                            <strong>${formatCurrency(order.total)}</strong>
+                        </p>
+                    </div>
+
+                    <div class="order-status-control">
+                        <label for="order-status-${escapeHTML(order.id)}">
+                            Update status
+                        </label>
+
+                        <select
+                            id="order-status-${escapeHTML(order.id)}"
+                            data-order-status="${escapeHTML(order.id)}"
+                        >
+                            ${ORDER_STATUSES.map((item) => `
+                                <option
+                                    value="${item}"
+                                    ${item.toLowerCase() === safeStatus.toLowerCase() ? "selected" : ""}
+                                >${item}</option>
+                            `).join("")}
+                        </select>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    ordersList?.addEventListener("change", async (event) => {
+        const select = event.target.closest("[data-order-status]");
+        if (!select) return;
+
+        const orderId = select.dataset.orderStatus;
+        const newStatus = select.value;
+
+        select.disabled = true;
+
+        try {
+            const { error } = await client
+                .from("orders")
+                .update({ status: newStatus })
+                .eq("id", orderId);
+
+            if (error) throw error;
+
+            await loadOrders();
+
+        } catch (error) {
+            console.error("Order status update error:", error);
+            alert(getErrorMessage(error));
+            await loadOrders();
+        } finally {
+            select.disabled = false;
         }
-
-        renderOrders();
-
-        showMessage(ordersMessage, "Order status updated successfully!");
     });
 
-    // ======================================
-    // COUPON MANAGEMENT
-    // ======================================
+    $("refreshOrdersButton")?.addEventListener("click", async (event) => {
+    event.preventDefault();
 
-    const couponForm = document.getElementById("couponForm");
-    const couponId = document.getElementById("couponId");
-    const couponCode = document.getElementById("couponCode");
-    const couponDiscountType = document.getElementById("couponDiscountType");
-    const couponDiscountValue = document.getElementById("couponDiscountValue");
-    const couponMinimumOrder = document.getElementById("couponMinimumOrder");
-    const couponExpiryDate = document.getElementById("couponExpiryDate");
-    const couponActive = document.getElementById("couponActive");
-    const couponMessage = document.getElementById("couponMessage");
-    const couponList = document.getElementById("couponList");
-    const couponFormHeading = document.getElementById("couponFormHeading");
-    const saveCouponButton = document.getElementById("saveCouponButton");
-    const cancelCouponEditButton = document.getElementById("cancelCouponEditButton");
-    const refreshCouponsButton = document.getElementById("refreshCouponsButton");
+    const button = $("refreshOrdersButton");
 
-    let coupons = [];
+    setButtonLoading(button, true, "Refreshing orders...");
 
-    // LOAD COUPONS
+    clearMessage(ordersMessage);
+
+    try {
+        await loadOrders();
+        showMessage(ordersMessage, "Orders refreshed successfully.", "success");
+    } catch (error) {
+        console.error("Refresh orders error:", error);
+        showMessage(ordersMessage, getErrorMessage(error));
+    } finally {
+        setButtonLoading(button, false);
+    }
+});
+
+    // ==========================================
+    // COUPONS
+    // ==========================================
+
+    const couponForm = $("couponForm");
+    const couponMessage = $("couponMessage");
+    const couponList = $("couponList");
 
     async function loadCoupons() {
+        try {
+            const { data, error } = await client
+                .from("coupons")
+                .select("*")
+                .order("code");
 
-        couponList.textContent = "Loading coupons...";
+            if (error) throw error;
 
-        const { data, error } = await supabaseClient
-            .from("coupons")
-            .select("*")
-            .order("created_at", { ascending: false });
+            state.coupons = data || [];
+            renderCoupons();
 
-        if (error) {
-            couponList.textContent =
-                "Unable to load coupons: " + error.message;
-            return;
+        } catch (error) {
+            console.error("Coupon loading error:", error);
+            showMessage(couponMessage, getErrorMessage(error));
         }
-
-        coupons = data || [];
-        renderCoupons();
     }
 
-
-    // DISPLAY COUPONS
-
     function renderCoupons() {
+        if (!couponList) return;
 
-        if (coupons.length === 0) {
+        if (!state.coupons.length) {
             couponList.innerHTML = "<p>No coupons created yet.</p>";
             return;
         }
 
-        couponList.innerHTML = coupons.map(function (coupon) {
-
-            const discount = coupon.discount_type === "percentage"
-                ? Number(coupon.discount_value) + "% OFF"
-                : "₹" + Number(coupon.discount_value).toFixed(2) + " OFF";
-
-            const expiry = coupon.expiry_date
-                ? new Date(coupon.expiry_date).toLocaleDateString()
-                : "No expiry date";
-
-            return `
-                <div class="coupon-management-box">
-
+        couponList.innerHTML = state.coupons.map((coupon) => `
+            <div class="coupon-card">
+                <div>
                     <h3>${escapeHTML(coupon.code)}</h3>
 
-                    <p><strong>Discount:</strong>
-                        ${escapeHTML(discount)}
-                    </p>
-
-                    <p><strong>Minimum Order:</strong>
-                        ₹${Number(coupon.minimum_order || 0).toFixed(2)}
-                    </p>
-
-                    <p><strong>Expiry:</strong>
-                        ${escapeHTML(expiry)}
-                    </p>
-
                     <p>
-                        <strong>Status:</strong>
-                        ${coupon.is_active ? "Active" : "Inactive"}
+                        ${
+                            coupon.discount_type === "percentage"
+                                ? `${Number(coupon.discount_value)}% discount`
+                                : `${formatCurrency(coupon.discount_value)} discount`
+                        }
                     </p>
 
-                    <button type="button"
-                        data-edit-coupon="${escapeHTML(coupon.id)}">
-                        Edit
-                    </button>
-
-                    <button type="button"
-                        data-toggle-coupon="${escapeHTML(coupon.id)}">
-                        ${coupon.is_active ? "Deactivate" : "Activate"}
-                    </button>
-
-                    <button type="button"
-                        data-delete-coupon="${escapeHTML(coupon.id)}">
-                        Delete
-                    </button>
-
+                    <p>Minimum order: ${formatCurrency(coupon.minimum_order)}</p>
+                    <p>Expiry: ${coupon.expiry_date ? escapeHTML(coupon.expiry_date) : "No expiry"}</p>
+                    <p>Status: ${coupon.is_active ? "Active" : "Inactive"}</p>
                 </div>
-            `;
 
-        }).join("");
+                <div class="coupon-actions">
+                    <button
+                        type="button"
+                        data-edit-coupon="${escapeHTML(coupon.id)}"
+                    >Edit</button>
+
+                    <button
+                        type="button"
+                        data-toggle-coupon="${escapeHTML(coupon.id)}"
+                    >${coupon.is_active ? "Deactivate" : "Activate"}</button>
+
+                    <button
+                        type="button"
+                        data-delete-coupon="${escapeHTML(coupon.id)}"
+                    >Delete</button>
+                </div>
+            </div>
+        `).join("");
     }
 
+    function resetCouponForm() {
+        couponForm?.reset();
 
-    // CREATE / UPDATE COUPON
+        if ($("couponId")) $("couponId").value = "";
 
-    couponForm.addEventListener("submit", async function (event) {
+        if ($("couponActive")) $("couponActive").checked = true;
 
+        if ($("saveCouponButton")) {
+            $("saveCouponButton").textContent = "Save Coupon";
+        }
+
+        clearMessage(couponMessage);
+    }
+
+    $("cancelCouponEdit")?.addEventListener("click", resetCouponForm);
+
+    couponForm?.addEventListener("submit", async (event) => {
         event.preventDefault();
 
-        saveCouponButton.disabled = true;
+        const id = $("couponId").value;
+        const code = $("couponCode").value.trim().toUpperCase();
+        const discountType = $("couponType").value;
+        const discountValue = Number($("couponValue").value);
+        const minimumOrder = Number($("couponMinOrder").value) || 0;
+        const expiryDate = $("couponExpiry").value || null;
+        const isActive = $("couponActive").checked;
 
-        showMessage(couponMessage, "Saving coupon...");
+        if (!code) {
+            showMessage(couponMessage, "Enter a coupon code.");
+            return;
+        }
+
+        if (!["percentage", "fixed"].includes(discountType)) {
+            showMessage(couponMessage, "Select a valid discount type.");
+            return;
+        }
+
+        if (!Number.isFinite(discountValue) || discountValue <= 0) {
+            showMessage(couponMessage, "Enter a valid discount value.");
+            return;
+        }
+
+        if (discountType === "percentage" && discountValue > 100) {
+            showMessage(couponMessage, "Percentage discount cannot exceed 100%.");
+            return;
+        }
+
+        if (minimumOrder < 0) {
+            showMessage(couponMessage, "Minimum order cannot be negative.");
+            return;
+        }
+
+        const button = $("saveCouponButton");
+        setButtonLoading(button, true);
 
         try {
-
-            const code = couponCode.value.trim().toUpperCase();
-            const discountType = couponDiscountType.value;
-            const discountValue = Number(couponDiscountValue.value);
-            const minimumOrder = Number(couponMinimumOrder.value);
-
-            if (!code) {
-                throw new Error("Please enter a coupon code.");
-            }
-
-            if (!/^[A-Z0-9_-]+$/.test(code)) {
-                throw new Error(
-                    "Use only letters, numbers, hyphens and underscores in the coupon code."
-                );
-            }
-
-            if (
-                !Number.isFinite(discountValue) ||
-                discountValue <= 0
-            ) {
-                throw new Error("Discount value must be greater than zero.");
-            }
-
-            if (
-                discountType === "percentage" &&
-                discountValue > 100
-            ) {
-                throw new Error("Percentage discount cannot exceed 100%.");
-            }
-
-            if (
-                !Number.isFinite(minimumOrder) ||
-                minimumOrder < 0
-            ) {
-                throw new Error("Enter a valid minimum order value.");
-            }
-
+            // Uses only the confirmed existing database columns.
             const couponData = {
-                code: code,
+                code,
                 discount_type: discountType,
                 discount_value: discountValue,
                 minimum_order: minimumOrder,
-                expiry_date: couponExpiryDate.value || null,
-                is_active: couponActive.checked
+                expiry_date: expiryDate,
+                is_active: isActive
             };
 
-            let error;
+            let result;
 
-            if (couponId.value) {
-
-                const result = await supabaseClient
+            if (id) {
+                result = await client
                     .from("coupons")
                     .update(couponData)
-                    .eq("id", couponId.value);
-
-                error = result.error;
-
+                    .eq("id", id);
             } else {
-
-                const result = await supabaseClient
+                result = await client
                     .from("coupons")
                     .insert(couponData);
-
-                error = result.error;
             }
 
-            if (error) {
-                throw new Error(error.message);
-            }
-
-            showMessage(
-                couponMessage,
-                couponId.value
-                    ? "Coupon updated successfully!"
-                    : "Coupon created successfully!"
-            );
+            if (result.error) throw result.error;
 
             resetCouponForm();
+            showMessage(couponMessage, "Coupon saved successfully.", "success");
 
             await loadCoupons();
 
         } catch (error) {
-
             console.error("Coupon save error:", error);
-            showMessage(couponMessage, error.message, true);
-
+            showMessage(couponMessage, getErrorMessage(error));
         } finally {
-
-            saveCouponButton.disabled = false;
-
+            setButtonLoading(button, false);
         }
-
     });
 
-
-    // RESET COUPON FORM
-
-    function resetCouponForm() {
-
-        couponForm.reset();
-
-        couponId.value = "";
-        couponActive.checked = true;
-
-        couponFormHeading.textContent = "Create New Coupon";
-        saveCouponButton.textContent = "Create Coupon";
-
-        cancelCouponEditButton.hidden = true;
-    }
-
-
-    // CANCEL EDIT
-
-    cancelCouponEditButton.addEventListener("click", function () {
-
-        resetCouponForm();
-        showMessage(couponMessage, "");
-
-    });
-
-
-    // REFRESH COUPONS
-
-    refreshCouponsButton.addEventListener("click", loadCoupons);
-
-
-    // EDIT / ACTIVATE / DEACTIVATE / DELETE
-
-    couponList.addEventListener("click", async function (event) {
-
+    couponList?.addEventListener("click", async (event) => {
         const editButton = event.target.closest("[data-edit-coupon]");
         const toggleButton = event.target.closest("[data-toggle-coupon]");
         const deleteButton = event.target.closest("[data-delete-coupon]");
 
-        // EDIT COUPON
-
         if (editButton) {
-
-            const id = editButton.dataset.editCoupon;
-
-            const coupon = coupons.find(item =>
-                String(item.id) === String(id)
+            const coupon = state.coupons.find(
+                (item) => String(item.id) === editButton.dataset.editCoupon
             );
 
             if (!coupon) return;
 
-            couponId.value = coupon.id;
-            couponCode.value = coupon.code;
-            couponDiscountType.value = coupon.discount_type;
-            couponDiscountValue.value = coupon.discount_value;
-            couponMinimumOrder.value = coupon.minimum_order;
-            couponExpiryDate.value = coupon.expiry_date
-                ? String(coupon.expiry_date).slice(0, 10)
-                : "";
+            $("couponId").value = coupon.id;
+            $("couponCode").value = coupon.code || "";
+            $("couponType").value = coupon.discount_type || "percentage";
+            $("couponValue").value = coupon.discount_value ?? "";
+            $("couponMinOrder").value = coupon.minimum_order ?? 0;
+            $("couponExpiry").value = coupon.expiry_date || "";
+            $("couponActive").checked = coupon.is_active !== false;
 
-            couponActive.checked = coupon.is_active;
-
-            couponFormHeading.textContent = "Edit Coupon";
-            saveCouponButton.textContent = "Update Coupon";
-            cancelCouponEditButton.hidden = false;
-
-            document.querySelector('[data-section="coupons"]').click();
-
-            window.scrollTo({ top: 0, behavior: "smooth" });
-
+            $("saveCouponButton").textContent = "Update Coupon";
+            couponForm?.scrollIntoView({ behavior: "smooth" });
+            clearMessage(couponMessage);
             return;
         }
-
-
-        // ACTIVATE / DEACTIVATE
 
         if (toggleButton) {
-
-            const id = toggleButton.dataset.toggleCoupon;
-
-            const coupon = coupons.find(item =>
-                String(item.id) === String(id)
+            const coupon = state.coupons.find(
+                (item) => String(item.id) === toggleButton.dataset.toggleCoupon
             );
 
             if (!coupon) return;
 
-            const { error } = await supabaseClient
-                .from("coupons")
-                .update({ is_active: !coupon.is_active })
-                .eq("id", id);
+            try {
+                const { error } = await client
+                    .from("coupons")
+                    .update({ is_active: !coupon.is_active })
+                    .eq("id", coupon.id);
 
-            if (error) {
-                alert("Unable to update coupon: " + error.message);
-                return;
+                if (error) throw error;
+
+                await loadCoupons();
+
+            } catch (error) {
+                alert(getErrorMessage(error));
             }
-
-            await loadCoupons();
-
-            showMessage(couponMessage, "Coupon status updated.");
 
             return;
         }
 
-
-        // DELETE COUPON
-
         if (deleteButton) {
-
-            const id = deleteButton.dataset.deleteCoupon;
-
-            const coupon = coupons.find(item =>
-                String(item.id) === String(id)
+            const coupon = state.coupons.find(
+                (item) => String(item.id) === deleteButton.dataset.deleteCoupon
             );
 
-            if (!coupon) return;
+            if (!coupon || !confirm(`Delete coupon "${coupon.code}"?`)) return;
 
-            if (!confirm("Are you sure you want to delete coupon " + coupon.code + "?")) {
-                return;
+            try {
+                const { error } = await client
+                    .from("coupons")
+                    .delete()
+                    .eq("id", coupon.id);
+
+                if (error) throw error;
+
+                await loadCoupons();
+
+            } catch (error) {
+                alert(getErrorMessage(error));
             }
-
-            const { error } = await supabaseClient
-                .from("coupons")
-                .delete()
-                .eq("id", id);
-
-            if (error) {
-                alert("Unable to delete coupon: " + error.message);
-                return;
-            }
-
-            await loadCoupons();
-
-            showMessage(couponMessage, "Coupon deleted successfully.");
-
         }
-
     });
 
+    // ==========================================
+    // CUSTOMER REVIEWS
+    // ==========================================
 
-    // LOAD COUPONS WHEN OPENING THE SECTION
+    const reviewForm = $("reviewForm");
+    const reviewMessage = $("reviewMessage");
+    const reviewsList = $("reviewsList");
 
-    const couponsNavButton = document.querySelector(
-        '[data-section="coupons"]'
-    );
+    async function loadReviews() {
+        try {
+            const { data, error } = await client
+                .from("customer_reviews")
+                .select("*")
+                .order("created_at", { ascending: false });
 
-    couponsNavButton.addEventListener("click", loadCoupons);
+            if (error) throw error;
 
+            state.reviews = data || [];
+            renderReviews();
 
-    // ======================================
+        } catch (error) {
+            console.error("Review loading error:", error);
+            showMessage(reviewMessage, getErrorMessage(error));
+        }
+    }
+
+    function renderReviews() {
+        if (!reviewsList) return;
+
+        if (!state.reviews.length) {
+            reviewsList.innerHTML = "<p>No customer reviews added yet.</p>";
+            return;
+        }
+
+        reviewsList.innerHTML = state.reviews.map((review) => `
+            <div class="review-admin-card">
+                <div>
+                    <h3>${escapeHTML(review.customer_name)}</h3>
+
+                    <p class="review-rating">
+                        ${"★".repeat(Math.max(0, Math.min(5, Number(review.rating) || 0)))}
+                    </p>
+
+                    <p>${escapeHTML(review.review_text)}</p>
+
+                    <p>${formatDate(review.created_at)}</p>
+
+                    <p>
+                        Status:
+                        ${review.is_published ? "Published" : "Hidden"}
+                    </p>
+                </div>
+
+                <div class="review-actions">
+                    <button
+                        type="button"
+                        data-edit-review="${escapeHTML(review.id)}"
+                    >Edit</button>
+
+                    <button
+                        type="button"
+                        data-toggle-review="${escapeHTML(review.id)}"
+                    >${review.is_published ? "Unpublish" : "Publish"}</button>
+
+                    <button
+                        type="button"
+                        data-delete-review="${escapeHTML(review.id)}"
+                    >Delete</button>
+                </div>
+            </div>
+        `).join("");
+    }
+
+    function resetReviewForm() {
+        reviewForm?.reset();
+
+        if ($("reviewId")) $("reviewId").value = "";
+
+        if ($("reviewPublished")) $("reviewPublished").checked = false;
+
+        if ($("saveReviewButton")) {
+            $("saveReviewButton").textContent = "Save Review";
+        }
+
+        if ($("reviewFormTitle")) {
+            $("reviewFormTitle").textContent = "Add Customer Review";
+        }
+
+        clearMessage(reviewMessage);
+    }
+
+    $("cancelReviewEdit")?.addEventListener("click", resetReviewForm);
+    $("refreshReviewsButton")?.addEventListener("click", loadReviews);
+
+    reviewForm?.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        const id = $("reviewId").value;
+        const customerName = $("reviewCustomerName").value.trim();
+        const rating = Number($("reviewRating").value);
+        const reviewText = $("reviewText").value.trim();
+        const isPublished = $("reviewPublished").checked;
+
+        if (!customerName || !reviewText) {
+            showMessage(reviewMessage, "Enter the customer's name and review.");
+            return;
+        }
+
+        if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+            showMessage(reviewMessage, "Rating must be between 1 and 5.");
+            return;
+        }
+
+        const button = $("saveReviewButton");
+        setButtonLoading(button, true);
+
+        try {
+            const reviewData = {
+                customer_name: customerName,
+                rating,
+                review_text: reviewText,
+                is_published: isPublished
+            };
+
+            let result;
+
+            if (id) {
+                result = await client
+                    .from("customer_reviews")
+                    .update(reviewData)
+                    .eq("id", id);
+            } else {
+                result = await client
+                    .from("customer_reviews")
+                    .insert(reviewData);
+            }
+
+            if (result.error) throw result.error;
+
+            resetReviewForm();
+            showMessage(reviewMessage, "Review saved successfully.", "success");
+
+            await loadReviews();
+
+        } catch (error) {
+            console.error("Review save error:", error);
+            showMessage(reviewMessage, getErrorMessage(error));
+        } finally {
+            setButtonLoading(button, false);
+        }
+    });
+
+    reviewsList?.addEventListener("click", async (event) => {
+        const editButton = event.target.closest("[data-edit-review]");
+        const toggleButton = event.target.closest("[data-toggle-review]");
+        const deleteButton = event.target.closest("[data-delete-review]");
+
+        if (editButton) {
+            const review = state.reviews.find(
+                (item) => String(item.id) === editButton.dataset.editReview
+            );
+
+            if (!review) return;
+
+            $("reviewId").value = review.id;
+            $("reviewCustomerName").value = review.customer_name || "";
+            $("reviewRating").value = review.rating || 5;
+            $("reviewText").value = review.review_text || "";
+            $("reviewPublished").checked = Boolean(review.is_published);
+
+            $("saveReviewButton").textContent = "Update Review";
+
+            if ($("reviewFormTitle")) {
+                $("reviewFormTitle").textContent = "Edit Customer Review";
+            }
+
+            reviewForm?.scrollIntoView({ behavior: "smooth" });
+            clearMessage(reviewMessage);
+            return;
+        }
+
+        if (toggleButton) {
+            const review = state.reviews.find(
+                (item) => String(item.id) === toggleButton.dataset.toggleReview
+            );
+
+            if (!review) return;
+
+            try {
+                const { error } = await client
+                    .from("customer_reviews")
+                    .update({ is_published: !review.is_published })
+                    .eq("id", review.id);
+
+                if (error) throw error;
+
+                await loadReviews();
+
+            } catch (error) {
+                alert(getErrorMessage(error));
+            }
+
+            return;
+        }
+
+        if (deleteButton) {
+            const review = state.reviews.find(
+                (item) => String(item.id) === deleteButton.dataset.deleteReview
+            );
+
+            if (!review || !confirm("Delete this customer review?")) return;
+
+            try {
+                const { error } = await client
+                    .from("customer_reviews")
+                    .delete()
+                    .eq("id", review.id);
+
+                if (error) throw error;
+
+                await loadReviews();
+
+            } catch (error) {
+                alert(getErrorMessage(error));
+            }
+        }
+    });
+
+    // ==========================================
+    // OVERVIEW
+    // ==========================================
+
+    async function updateOverview() {
+        const nonCancelledOrders = state.orders.filter(
+            (order) => String(order.status).toLowerCase() !== "cancelled"
+        );
+
+        const pendingOrders = state.orders.filter(
+            (order) => String(order.status).toLowerCase() === "pending"
+        );
+
+        const deliveredOrders = state.orders.filter(
+            (order) => String(order.status).toLowerCase() === "delivered"
+        );
+
+        const activeProducts = state.products.filter(
+            (product) => product.is_active !== false
+        );
+
+        const lowStockProducts = activeProducts.filter(
+            (product) => Number(product.stock) <= LOW_STOCK_LIMIT
+        );
+
+        const orderValue = nonCancelledOrders.reduce(
+            (total, order) => total + (Number(order.total) || 0),
+            0
+        );
+
+        if ($("overviewTotalOrders")) {
+            $("overviewTotalOrders").textContent = state.orders.length;
+        }
+
+        if ($("overviewPendingOrders")) {
+            $("overviewPendingOrders").textContent = pendingOrders.length;
+        }
+
+        if ($("overviewDeliveredOrders")) {
+            $("overviewDeliveredOrders").textContent = deliveredOrders.length;
+        }
+
+        if ($("overviewTotalProducts")) {
+            $("overviewTotalProducts").textContent = activeProducts.length;
+        }
+
+        if ($("overviewOrderValue")) {
+            $("overviewOrderValue").textContent = formatCurrency(orderValue);
+        }
+
+        if ($("overviewLowStock")) {
+            $("overviewLowStock").textContent = lowStockProducts.length;
+        }
+
+        const recentOrdersElement = $("overviewRecentOrders");
+
+        if (recentOrdersElement) {
+            const recentOrders = [...state.orders]
+                .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+                .slice(0, 5);
+
+            recentOrdersElement.innerHTML = recentOrders.length
+                ? recentOrders.map((order) => `
+                    <div class="overview-list-item">
+                        <div>
+                            <strong>Order #${escapeHTML(order.id)}</strong>
+                            <p>${escapeHTML(order.customer_name || "Customer")}</p>                        </div>
+
+                        <div>
+                            <strong>${formatCurrency(order.total)}</strong>
+                            <p>${escapeHTML(order.status || "Pending")}</p>
+                        </div>
+                    </div>
+                `).join("")
+                : "<p>No orders yet.</p>";
+        }
+
+        const lowStockElement = $("overviewLowStockList");
+
+        if (lowStockElement) {
+            lowStockElement.innerHTML = lowStockProducts.length
+                ? lowStockProducts.map((product) => `
+                    <div class="overview-list-item">
+                        <strong>${escapeHTML(product.name)}</strong>
+                        <span>${Number(product.stock) || 0} left</span>
+                    </div>
+                `).join("")
+                : "<p>No low-stock products.</p>";
+        }
+    }
+
+    $("refreshOverviewButton")?.addEventListener("click", async () => {
+        const button = $("refreshOverviewButton");
+        setButtonLoading(button, true, "Refreshing...");
+
+        try {
+            await Promise.all([
+                loadOrders(),
+                loadProducts()
+            ]);
+
+            await updateOverview();
+
+        } finally {
+            setButtonLoading(button, false);
+        }
+    });
+
+    // ==========================================
     // INITIAL LOAD
-    // ======================================
+    // ==========================================
+    $("storeSettingsForm").addEventListener("submit", saveStoreSettings);
+    const isAdmin = await verifyAdmin();
 
-    await loadCategories();
-    await loadProducts();
-    await loadOrders();
-    await loadCoupons();
+    if (!isAdmin) return;
+
+    await Promise.all([
+    loadCategories(),
+    loadProducts(),
+    loadOrders(),
+    loadCoupons(),
+    loadReviews(),
+    loadStoreSettings()
+]);
+
+    await updateOverview();
+    await openSection("overview");
 });

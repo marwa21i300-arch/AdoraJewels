@@ -104,33 +104,72 @@
         </section>
 
         <section class="favourites-section" id="shop">
-           <div class="section-heading">
-    <p class="eyebrow">A FEW THINGS WE LOVE</p>
-    <h2>Find your favourite</h2>
-    <p>
-        Little details, lovely finds and things made
-        to make you smile.
-    </p>
-</div>
 
-
-<div id="collectionGrid" class="collection-grid"></div>
-            <div id="productGrid" class="product-grid" hidden></div>
-        </section>
-
-        <section class="reviews-section" id="reviews">
+            <!-- EXPLORE CATEGORIES -->
             <div class="section-heading">
-                <p class="eyebrow">KIND WORDS FROM OUR CUSTOMERS</p>
-                <h2>What our customers say</h2>
-                <p>Every little order means a lot to us.</p>
+                <p class="eyebrow">EXPLORE ADORA</p>
+                <h2>Explore Categories</h2>
+                <p>Discover something lovely in every collection.</p>
             </div>
 
-            <div class="reviews-container">
-                <div class="review-card">
-                    <span class="review-stars">★★★★★</span>
-                    <p>Customer reviews will appear here soon.</p>
-                    <span class="review-author">Adora Jewels</span>
+            <div id="collectionGrid" class="collection-grid"></div>
+
+            <div class="section-view-all">
+                <a href="collections.html">VIEW ALL CATEGORIES →</a>
+            </div>
+
+            <!-- OUR COLLECTION -->
+            <section class="home-products-section">
+
+                <div class="section-heading">
+                    <p class="eyebrow">A FEW THINGS WE LOVE</p>
+                    <h2>Our Collection</h2>
+                    <p>Thoughtful details and lovely finds to make your day.</p>
                 </div>
+
+                <div class="home-product-carousel">
+
+                    <button
+                        type="button"
+                        id="homeProductsPrev"
+                        class="home-carousel-arrow"
+                        aria-label="Previous products">
+                        ‹
+                    </button>
+
+                    <div
+                        id="productGrid"
+                        class="product-grid home-product-track"
+                        hidden>
+                    </div>
+
+                    <button
+                        type="button"
+                        id="homeProductsNext"
+                        class="home-carousel-arrow"
+                        aria-label="Next products">
+                        ›
+                    </button>
+
+                </div>
+
+                <div class="section-view-all">
+                    <a href="category.html?category=All">VIEW ALL PRODUCTS →</a>
+                </div>
+
+            </section>
+
+        </section>
+
+        <section class="reviews-section" id="customerReviews">
+            <div class="section-heading">
+                <p class="section-subtitle">KIND WORDS</p>
+                <h2>What Our Customers Say</h2>
+                <p>Real experiences from our Adora Jewels customers.</p>
+            </div>
+
+            <div class="reviews-container" id="reviewsContainer">
+                <p>Loading customer reviews...</p>
             </div>
         </section>
 
@@ -290,11 +329,15 @@
                 Instagram ↗
             </a>
 
-            <a href="https://wa.me/916382446640?text=Hi%20Adora%20Jewels!%20I%27d%20like%20to%20know%20more%20about%20your%20products."
-               target="_blank"
-               rel="noopener noreferrer">
+            
+            <a
+                href="#"
+                id="footerWhatsAppLink"
+                target="_blank"
+                rel="noopener noreferrer">
                 WhatsApp ↗
             </a>
+
         </div>
 
     </div>

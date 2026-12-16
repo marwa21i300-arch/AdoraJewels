@@ -1,6 +1,29 @@
 
 "use strict";
 
+// STORE CONTACT NUMBER
+async function loadStoreContactNumber() {
+    const { data, error } = await window.supabaseClient
+        .from("store_settings")
+        .select("contact_number")
+        .eq("id", 1)
+        .single();
+
+    if (error) {
+        console.error("Could not load store contact number:", error);
+        return;
+    }
+
+    const whatsappLink = document.getElementById("footerWhatsAppLink");
+
+    if (whatsappLink && data.contact_number) {
+const message = "Hi Adora Jewels! I'd like to know more about your products.";
+
+whatsappLink.href =
+    `https://wa.me/91${data.contact_number}?text=${encodeURIComponent(message)}`;
+    }
+}
+
 // ==========================================
 // GLOBAL DATA
 // ==========================================
@@ -208,7 +231,36 @@ const categoryMenu = document.getElementById("categoryMenu");
 
 const collectionGrid = document.getElementById("collectionGrid");
 const productGrid = document.getElementById("productGrid");
+const homeProductsPrev = document.getElementById("homeProductsPrev");
+const homeProductsNext = document.getElementById("homeProductsNext");
 
+function scrollHomeProducts(direction) {
+    if (!productGrid) return;
+
+    const firstCard = productGrid.querySelector(".product-card");
+
+    if (!firstCard) return;
+
+    const cardWidth = firstCard.getBoundingClientRect().width;
+    const gap = 20;
+
+    productGrid.scrollBy({
+        left: direction * (cardWidth + gap),
+        behavior: "smooth"
+    });
+}
+
+if (homeProductsPrev) {
+    homeProductsPrev.addEventListener("click", () => {
+        scrollHomeProducts(-1);
+    });
+}
+
+if (homeProductsNext) {
+    homeProductsNext.addEventListener("click", () => {
+        scrollHomeProducts(1);
+    });
+}
 const searchToggleButton = document.getElementById("searchToggleButton");
 const headerSearch = document.getElementById("headerSearch");
 const productSearch = document.getElementById("productSearch");
@@ -515,7 +567,7 @@ function renderCollections() {
 
     collectionGrid.innerHTML = "";
 
-    categories.forEach(category => {
+    categories.slice(0, 3).forEach(category => {
         const card = document.createElement("button");
         card.className = "collection-card";
         card.type = "button";
@@ -1598,6 +1650,65 @@ if (checkoutForm) {
     });
 }
 
+async function loadCustomerReviews() {
+    const container = document.getElementById("reviewsContainer");
+
+    if (!container) return;
+
+    container.innerHTML = "<p>Loading customer reviews...</p>";
+
+    try {
+        if (
+            typeof supabaseClient === "undefined" ||
+            !supabaseClient
+        ) {
+            throw new Error("Supabase client is not initialized.");
+        }
+
+        const { data, error } = await supabaseClient
+            .from("customer_reviews")
+            .select("customer_name, review_text, rating, created_at")
+            .eq("is_published", true)
+            .order("created_at", { ascending: false });
+
+        if (error) throw error;
+
+        if (!data || data.length === 0) {
+            container.innerHTML =
+                "<p>Customer reviews will appear here soon.</p>";
+            return;
+        }
+
+        container.innerHTML = data.map(review => {
+            const rating = Math.min(
+                5,
+                Math.max(0, Number(review.rating) || 0)
+            );
+
+            return `
+                <article class="review-card">
+                    <div class="review-stars" aria-label="${rating} out of 5 stars">
+                        ${"★".repeat(rating)}${"☆".repeat(5 - rating)}
+                    </div>
+
+                    <p>${escapeHTML(review.review_text)}</p>
+
+                    <span class="review-author">
+                        ${escapeHTML(review.customer_name)}
+                    </span>
+                </article>
+            `;
+        }).join("");
+
+    } catch (error) {
+        console.error("Could not load customer reviews:", error);
+
+        container.innerHTML =
+            "<p>Customer reviews are temporarily unavailable.</p>";
+    }
+}
+
+
 // ==========================================
 // INITIALISE WEBSITE
 // ==========================================
@@ -1606,5 +1717,9 @@ renderCart();
 renderCheckout();
 updateFavoritesCount();
 
-loadCategories();
-loadProducts();
+document.addEventListener("DOMContentLoaded", () => {
+    loadCategories();
+    loadProducts();
+    loadCustomerReviews();
+    loadStoreContactNumber();
+});

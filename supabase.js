@@ -2,11 +2,12 @@
 const SUPABASE_URL = "https://ipdsjizubluntebgkwid.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_enfhk2Et0Qivbojb2LwWsQ_rRBlwKNz";
 
-const supabaseClient = window.supabase.createClient(
+window.supabaseClient = window.supabase.createClient(
     SUPABASE_URL,
     SUPABASE_PUBLISHABLE_KEY
 );
-supabaseClient
+
+window.supabaseClient
     .from("products")
     .select("*")
     .then(({ data, error }) => {
