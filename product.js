@@ -8,6 +8,8 @@ const cartCount = document.getElementById("cartCount");
 let currentProduct = null;
 let selectedQuantity = 1;
 let currentSelectedColor = null;
+let currentColorVariants = [];
+let currentProductImages = [];
 
 const params = new URLSearchParams(window.location.search);
 const productId = params.get("id");
@@ -76,6 +78,36 @@ function getProductImages(product) {
     }
 
     return [...new Set(images)];
+}
+
+// Normalize both new and older colour variant data.
+function normalizeColorVariants(product) {
+    if (!Array.isArray(product.color_variants)) {
+        return [];
+    }
+
+    return product.color_variants
+        .filter(variant =>
+            variant &&
+            typeof variant.name === "string" &&
+            variant.name.trim()
+        )
+        .map(variant => {
+            const savedColor = variant.color || variant.hex || "#C6A46A";
+
+            const validColor = /^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(
+                savedColor
+            );
+
+            return {
+                name: variant.name.trim(),
+                color: validColor ? savedColor : "#C6A46A",
+                hex: validColor ? savedColor : "#C6A46A",
+                image_url: typeof variant.image_url === "string"
+                    ? variant.image_url
+                    : null
+            };
+        });
 }
 
 function getSpecifications(product) {
@@ -176,7 +208,6 @@ function updateAddButton() {
 // WATCH FOR CART CHANGES
 // ==========================================
 
-// Detect changes made by the shared cart popup.
 window.addEventListener("storage", event => {
     if (event.key === "adoraCart") {
         updateCartCount();
@@ -184,7 +215,6 @@ window.addEventListener("storage", event => {
     }
 });
 
-// Detect changes made on this page by script.js.
 document.addEventListener("click", () => {
     setTimeout(() => {
         updateCartCount();
@@ -192,7 +222,6 @@ document.addEventListener("click", () => {
     }, 100);
 });
 
-// Keep the button correct when the page becomes visible again.
 document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
         updateCartCount();
@@ -261,6 +290,28 @@ async function loadProduct() {
 }
 
 // ==========================================
+// UPDATE MAIN GALLERY IMAGE
+// ==========================================
+
+function updateMainGalleryImage(imageURL) {
+    const firstGalleryTile = productDetails?.querySelector(
+        ".product-gallery-tile"
+    );
+
+    const firstGalleryImage = firstGalleryTile?.querySelector("img");
+
+    if (!firstGalleryImage) return;
+
+    // Always fall back to the first normal product image.
+    firstGalleryImage.src =
+        imageURL || currentProductImages[0] || "";
+
+    if (currentProductImages[0]) {
+        firstGalleryTile.classList.add("active");
+    }
+}
+
+// ==========================================
 // DISPLAY PRODUCT
 // ==========================================
 
@@ -273,15 +324,11 @@ function displayProduct(product) {
         ? Math.round(((mrp - price) / mrp) * 100)
         : 0;
 
-    const productImages = getProductImages(product);
+    currentProductImages = getProductImages(product);
+    currentColorVariants = normalizeColorVariants(product);
 
-    const colorVariants = Array.isArray(product.color_variants)
-        ? product.color_variants.filter(
-            variant => variant && variant.name && variant.image_url
-        )
-        : [];
-
-    currentSelectedColor = colorVariants[0] || null;
+    // Select the first colour by default, if variants exist.
+    currentSelectedColor = currentColorVariants[0] || null;
 
     const priceHTML = `
         <div class="product-detail-pricing">
@@ -309,25 +356,32 @@ function displayProduct(product) {
         product.return_policy ||
         "Please contact Adora Jewels if you have questions about this product or our store policies.";
 
+    // If the first colour has an image, use it as the main image.
+    // Otherwise, show the normal product image.
+    const initialMainImage =
+        currentSelectedColor?.image_url ||
+        currentProductImages[0] ||
+        "";
+
     productDetails.innerHTML = `
         <div class="product-detail-layout">
             <div class="product-detail-gallery">
                 <div class="product-image-grid">
                     ${
-                        productImages.length > 0
-                            ? productImages.slice(0, 4).map((image, index) => `
+                        currentProductImages.length > 0
+                            ? currentProductImages.slice(0, 4).map((image, index) => `
                                 <button
                                     type="button"
                                     class="product-gallery-tile ${
-                                        index === 0 && !currentSelectedColor ? "active" : ""
+                                        index === 0 ? "active" : ""
                                     }"
                                     data-gallery-image="${index}"
                                     aria-label="View product image ${index + 1}"
                                 >
                                     <img
                                         src="${escapeHTML(
-                                            index === 0 && currentSelectedColor
-                                                ? currentSelectedColor.image_url
+                                            index === 0
+                                                ? initialMainImage
                                                 : image
                                         )}"
                                         alt="${escapeHTML(product.name)} - Image ${index + 1}"
@@ -350,7 +404,7 @@ function displayProduct(product) {
                 ${priceHTML}
 
                 ${
-                    colorVariants.length > 0
+                    currentColorVariants.length > 0
                         ? `
                             <div class="product-color-section">
                                 <p>
@@ -361,25 +415,19 @@ function displayProduct(product) {
                                 </p>
 
                                 <div class="product-color-options">
-                                    ${colorVariants.map((variant, index) => {
-                                        const safeHex = /^#[0-9a-fA-F]{3,8}$/.test(variant.hex || "")
-                                            ? variant.hex
-                                            : "#D8C7B5";
-
-                                        return `
-                                            <button
-                                                type="button"
-                                                class="product-color-option ${
-                                                    index === 0 ? "active" : ""
-                                                }"
-                                                data-color-index="${index}"
-                                                style="--variant-color: ${safeHex}"
-                                                aria-label="${escapeHTML(variant.name)}"
-                                                aria-pressed="${index === 0}"
-                                                title="${escapeHTML(variant.name)}"
-                                            ></button>
-                                        `;
-                                    }).join("")}
+                                    ${currentColorVariants.map((variant, index) => `
+                                        <button
+                                            type="button"
+                                            class="product-color-option ${
+                                                index === 0 ? "active" : ""
+                                            }"
+                                            data-color-index="${index}"
+                                            style="--variant-color: ${variant.color}"
+                                            aria-label="${escapeHTML(variant.name)}"
+                                            aria-pressed="${index === 0}"
+                                            title="${escapeHTML(variant.name)}"
+                                        ></button>
+                                    `).join("")}
                                 </div>
                             </div>
                         `
@@ -435,8 +483,8 @@ function displayProduct(product) {
         <section class="product-accordion">
             <details class="product-accordion-item" open>
                 <summary>Description</summary>
-                <div class="product-accordion-content">
-                    <p>${escapeHTML(description)}</p>
+                <div class="product-accordion-content product-description">
+                    ${escapeHTML(description)}
                     ${
                         product.sku
                             ? `<p class="product-sku">SKU: ${escapeHTML(product.sku)}</p>`
@@ -487,7 +535,10 @@ function displayProduct(product) {
         </section>
     `;
 
-    // GALLERY
+    // ==========================================
+    // PRODUCT GALLERY
+    // ==========================================
+
     const galleryButtons = productDetails.querySelectorAll(
         "[data-gallery-image]"
     );
@@ -499,64 +550,92 @@ function displayProduct(product) {
     galleryButtons.forEach(button => {
         button.addEventListener("click", function () {
             const index = Number(this.dataset.galleryImage);
-            const image = productImages[index];
+            const image = currentProductImages[index];
 
             if (!image) return;
 
+            // Clicking a normal gallery image clears colour selection.
             currentSelectedColor = null;
 
-            galleryButtons.forEach(tile => tile.classList.remove("active"));
+            galleryButtons.forEach(tile => {
+                tile.classList.remove("active");
+            });
+
             this.classList.add("active");
 
             const imageElement = this.querySelector("img");
-            if (imageElement) imageElement.src = image;
+
+            if (imageElement) {
+                imageElement.src = image;
+            }
 
             const colorName = document.getElementById("selectedColorName");
-            if (colorName) colorName.textContent = "Not selected";
 
-            colorButtons.forEach(button => {
-                button.classList.remove("active");
-                button.setAttribute("aria-pressed", "false");
+            if (colorName) {
+                colorName.textContent = "Not selected";
+            }
+
+            colorButtons.forEach(colorButton => {
+                colorButton.classList.remove("active");
+                colorButton.setAttribute("aria-pressed", "false");
             });
 
             updateAddButton();
         });
     });
 
+    // ==========================================
     // COLOUR SELECTION
+    // ==========================================
+
     colorButtons.forEach(button => {
         button.addEventListener("click", function () {
             const index = Number(this.dataset.colorIndex);
-            const variant = colorVariants[index];
+            const variant = currentColorVariants[index];
 
             if (!variant) return;
 
             currentSelectedColor = variant;
 
             const colorName = document.getElementById("selectedColorName");
-            if (colorName) colorName.textContent = variant.name;
+
+            if (colorName) {
+                colorName.textContent = variant.name;
+            }
 
             colorButtons.forEach(colorButton => {
                 const active = colorButton === this;
+
                 colorButton.classList.toggle("active", active);
                 colorButton.setAttribute("aria-pressed", String(active));
             });
 
-            const firstGalleryImage = productDetails.querySelector(
-                ".product-gallery-tile img"
+            // Show the selected colour's image.
+            // If it has no image, use the normal product image.
+            updateMainGalleryImage(
+                variant.image_url || currentProductImages[0] || ""
             );
 
-            if (firstGalleryImage) {
-                firstGalleryImage.src = variant.image_url;
-            }
+            galleryButtons.forEach(tile => {
+                tile.classList.remove("active");
+            });
 
-            galleryButtons.forEach(tile => tile.classList.remove("active"));
+            const firstTile = productDetails.querySelector(
+                ".product-gallery-tile"
+            );
+
+            if (firstTile && currentProductImages.length > 0) {
+                firstTile.classList.add("active");
+            }
 
             updateAddButton();
         });
     });
 
+    // ==========================================
     // QUANTITY
+    // ==========================================
+
     selectedQuantity = 1;
 
     const quantityDisplay = document.getElementById("productQuantity");
@@ -582,7 +661,10 @@ function displayProduct(product) {
         });
     }
 
+    // ==========================================
     // ADD TO BAG / VIEW CART
+    // ==========================================
+
     if (addButton) {
         addButton.addEventListener("click", () => {
             if (addButton.dataset.action === "view-cart") {
@@ -642,7 +724,8 @@ function addToCart(product, quantity, selectedColor = null) {
             selected_color: selectedColor
                 ? {
                     name: selectedColor.name,
-                    hex: selectedColor.hex,
+                    color: selectedColor.color,
+                    hex: selectedColor.color,
                     image_url: selectedColor.image_url
                 }
                 : null,

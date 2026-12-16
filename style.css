@@ -3063,3 +3063,9 @@ button {
         letter-spacing: 0.7px;
     }
 }
+/* Preserve product description formatting */
+.product-description {
+    white-space: pre-wrap;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
