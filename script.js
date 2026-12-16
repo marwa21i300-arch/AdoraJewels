@@ -281,7 +281,7 @@ async function loadCategories() {
     try {
         const { data, error } = await supabaseClient
             .from("categories")
-            .select("id, name, emoji, parent_id")
+            .select("id, name, emoji, parent_id, image_url")
             .eq("is_active", true)
             .order("id");
 
@@ -309,7 +309,6 @@ async function loadCategories() {
         console.error("Could not load categories:", error.message);
     }
 }
-
 // ==========================================
 // LOAD PRODUCTS FROM SUPABASE
 // ==========================================
@@ -391,7 +390,6 @@ async function loadProducts() {
         }
     }
 }
-
 // ==========================================
 // HAMBURGER MENU
 // ==========================================
@@ -573,22 +571,31 @@ function renderCollections() {
         card.type = "button";
 
         const name = normalizeName(category.name);
-        let imageURL = "";
 
-        if (name.includes("jewel")) {
-            imageURL = "https://aferando.com/cdn/shop/articles/18_Best_Anti-Tarnish_Gold_Jewellery_Pieces_Under_Rs.500_fa4a7be6-0b08-4d47-96f9-34f129f9e12b_1280x.png?v=1790162274";
-        } else if (name.includes("hair")) {
-            imageURL = "https://i.ebayimg.com/images/g/6RAAAOSwuJJm3iGB/s-l1200.jpg";
-        } else if (name.includes("henna")) {
-            imageURL = "https://i.etsystatic.com/25464070/r/il/7f0abd/7775328175/il_500x500.7775328175_3qr9.jpg";
-        } else if (name.includes("bouquet")) {
-            imageURL = "https://flowerbouquet.pk/cdn/shop/files/371.png?v=1779452878&width=1445";
-        } else if (name.includes("hamper") || name.includes("gift")) {
-            imageURL = "https://www.ardkeen.com/cdn/shop/files/killea1_2048x.jpg?v=1756989455";
+        // Use the image uploaded from the admin dashboard first.
+        let imageURL = category.image_url || "";
+
+        // Use the existing default images only when no admin image exists.
+        if (!imageURL) {
+            if (name.includes("jewel")) {
+                imageURL = "https://aferando.com/cdn/shop/articles/18_Best_Anti-Tarnish_Gold_Jewellery_Pieces_Under_Rs.500_fa4a7be6-0b08-4d47-96f9-34f129f9e12b_1280x.png?v=1790162274";
+            } else if (name.includes("hair")) {
+                imageURL = "https://i.ebayimg.com/images/g/6RAAAOSwuJJm3iGB/s-l1200.jpg";
+            } else if (name.includes("henna")) {
+                imageURL = "https://i.etsystatic.com/25464070/r/il/7f0abd/7775328175/il_500x500.7775328175_3qr9.jpg";
+            } else if (name.includes("bouquet")) {
+                imageURL = "https://flowerbouquet.pk/cdn/shop/files/371.png?v=1779452878&width=1445";
+            } else if (name.includes("hamper") || name.includes("gift")) {
+                imageURL = "https://www.ardkeen.com/cdn/shop/files/killea1_2048x.jpg?v=1756989455";
+            }
         }
 
         const imageHTML = imageURL
-            ? `<img src="${imageURL}" alt="${escapeHTML(category.name)}" loading="lazy">`
+            ? `<img
+                    src="${escapeHTML(imageURL)}"
+                    alt="${escapeHTML(category.name)}"
+                    loading="lazy"
+               >`
             : `<span>${escapeHTML(category.emoji || "✨")}</span>`;
 
         card.innerHTML = `
@@ -1658,13 +1665,6 @@ async function loadCustomerReviews() {
     container.innerHTML = "<p>Loading customer reviews...</p>";
 
     try {
-        if (
-            typeof supabaseClient === "undefined" ||
-            !supabaseClient
-        ) {
-            throw new Error("Supabase client is not initialized.");
-        }
-
         const { data, error } = await supabaseClient
             .from("customer_reviews")
             .select("customer_name, review_text, rating, created_at")
@@ -1675,7 +1675,7 @@ async function loadCustomerReviews() {
 
         if (!data || data.length === 0) {
             container.innerHTML =
-                "<p>Customer reviews will appear here soon.</p>";
+                "<p>Be the first to share your experience with Adora Jewels.</p>";
             return;
         }
 
@@ -1687,7 +1687,8 @@ async function loadCustomerReviews() {
 
             return `
                 <article class="review-card">
-                    <div class="review-stars" aria-label="${rating} out of 5 stars">
+                    <div class="review-stars"
+                         aria-label="${rating} out of 5 stars">
                         ${"★".repeat(rating)}${"☆".repeat(5 - rating)}
                     </div>
 
@@ -1702,11 +1703,77 @@ async function loadCustomerReviews() {
 
     } catch (error) {
         console.error("Could not load customer reviews:", error);
-
         container.innerHTML =
             "<p>Customer reviews are temporarily unavailable.</p>";
     }
 }
+
+
+// ==========================================
+// PUBLIC REVIEW SUBMISSION
+// ==========================================
+
+const writeReviewButton = document.getElementById("writeReviewButton");
+const publicReviewForm = document.getElementById("publicReviewForm");
+
+writeReviewButton?.addEventListener("click", () => {
+    publicReviewForm.hidden = !publicReviewForm.hidden;
+
+    writeReviewButton.textContent = publicReviewForm.hidden
+        ? "WRITE A REVIEW"
+        : "CLOSE REVIEW FORM";
+});
+
+publicReviewForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const name = document.getElementById("publicReviewName").value.trim();
+    const rating = Number(
+        document.getElementById("publicReviewRating").value
+    );
+    const reviewText = document.getElementById("publicReviewText").value.trim();
+
+    const message = document.getElementById("publicReviewMessage");
+    const button = document.getElementById("submitPublicReview");
+
+    if (!name || !reviewText || !Number.isInteger(rating) ||
+        rating < 1 || rating > 5) {
+        message.textContent = "Please complete all fields correctly.";
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "SUBMITTING...";
+
+    message.textContent = "";
+
+    try {
+        const { error } = await supabaseClient
+            .from("customer_reviews")
+            .insert({
+                customer_name: name,
+                rating: rating,
+                review_text: reviewText,
+                is_published: false
+            });
+
+        if (error) throw error;
+
+        publicReviewForm.reset();
+
+        message.textContent =
+            "Thank you! Your review has been submitted for approval.";
+
+    } catch (error) {
+        console.error("Review submission error:", error);
+
+        message.textContent =
+            "Could not submit your review. Please try again.";
+    } finally {
+        button.disabled = false;
+        button.textContent = "SUBMIT REVIEW";
+    }
+});
 
 
 // ==========================================

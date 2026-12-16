@@ -2802,3 +2802,116 @@ button {
         margin-top: 55px;
     }
 }
+/* ==========================================
+   ADORA JEWELS - CUSTOMER REVIEWS
+========================================== */
+
+.reviews-container {
+    display: flex;
+    flex-direction: column;
+    max-width: 850px;
+    margin: 35px auto 0;
+    gap: 0;
+    text-align: left;
+}
+
+.review-card {
+    width: 100%;
+    max-width: none;
+    padding: 25px 10px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid #D8C7B5;
+    text-align: left;
+}
+
+.review-card:first-child {
+    border-top: 1px solid #D8C7B5;
+}
+
+.review-stars {
+    color: #A98B58;
+    margin-bottom: 10px;
+    letter-spacing: 3px;
+}
+
+.review-card p {
+    color: #30221D;
+    line-height: 1.7;
+    margin-bottom: 12px;
+}
+
+.review-author {
+    color: #81746A;
+    font-weight: 600;
+}
+
+.write-review-area {
+    max-width: 600px;
+    margin: 35px auto 0;
+    text-align: left;
+}
+
+.write-review-button,
+.public-review-form button {
+    background: #30221D;
+    color: #F5EFE7;
+    border: 1px solid #C6A46A;
+    padding: 13px 24px;
+    cursor: pointer;
+    font-family: inherit;
+    letter-spacing: 1px;
+}
+
+.public-review-form {
+    margin-top: 25px;
+    padding: 25px;
+    border: 1px solid #D8C7B5;
+    background: transparent;
+}
+
+.public-review-form h3 {
+    margin-bottom: 20px;
+}
+
+.public-review-form label {
+    display: block;
+    margin: 15px 0 7px;
+    font-weight: 600;
+}
+
+.public-review-form input,
+.public-review-form select,
+.public-review-form textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #D8C7B5;
+    background: #FFFFFF;
+    color: #30221D;
+    font: inherit;
+}
+
+.public-review-form textarea {
+    resize: vertical;
+}
+
+.review-note {
+    margin: 12px 0;
+    color: #81746A;
+    font-size: 13px;
+}
+
+#publicReviewMessage {
+    margin: 12px 0;
+    color: #6D5835;
+}
+
+@media (max-width: 600px) {
+    .review-card {
+        padding: 20px 5px;
+    }
+
+    .public-review-form {
+        padding: 18px;
+    }
+}

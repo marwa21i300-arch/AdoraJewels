@@ -230,7 +230,7 @@ async function loadProduct() {
     try {
         const { data, error } = await supabaseClient
             .from("products")
-            .select("*")
+            .select("id, name, category, subcategory, description, price, mrp, stock, image_url, image_urls, color_variants, is_active, created_at")
             .eq("id", productId)
             .eq("is_active", true)
             .single();
@@ -672,7 +672,7 @@ async function loadRelatedProducts(product) {
 
     const { data, error } = await supabaseClient
         .from("products")
-        .select("*")
+        .select("id, name, category, subcategory, description, price, mrp, stock, image_url, image_urls, color_variants, is_active, created_at")
         .eq("is_active", true);
 
     if (error || !data) {

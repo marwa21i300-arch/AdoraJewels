@@ -161,7 +161,7 @@
 
         </section>
 
-        <section class="reviews-section" id="customerReviews">
+       <section class="reviews-section" id="customerReviews">
             <div class="section-heading">
                 <p class="section-subtitle">KIND WORDS</p>
                 <h2>What Our Customers Say</h2>
@@ -171,8 +171,56 @@
             <div class="reviews-container" id="reviewsContainer">
                 <p>Loading customer reviews...</p>
             </div>
-        </section>
 
+            <div class="write-review-area">
+                <button type="button" id="writeReviewButton" class="write-review-button">
+                    WRITE A REVIEW
+                </button>
+
+                <form id="publicReviewForm" class="public-review-form" hidden>
+                    <h3>Share Your Experience</h3>
+
+                    <label for="publicReviewName">Your Name</label>
+                    <input
+                        type="text"
+                        id="publicReviewName"
+                        maxlength="80"
+                        required
+                        placeholder="Enter your name"
+                    >
+
+                    <label for="publicReviewRating">Your Rating</label>
+                    <select id="publicReviewRating" required>
+                        <option value="">Select a rating</option>
+                        <option value="5">★★★★★ — Excellent</option>
+                        <option value="4">★★★★ — Very Good</option>
+                        <option value="3">★★★ — Good</option>
+                        <option value="2">★★ — Fair</option>
+                        <option value="1">★ — Poor</option>
+                    </select>
+
+                    <label for="publicReviewText">Your Review</label>
+                    <textarea
+                        id="publicReviewText"
+                        rows="4"
+                        minlength="5"
+                        maxlength="1000"
+                        required
+                        placeholder="Tell us about your experience..."
+                    ></textarea>
+
+                    <p class="review-note">
+                        Your review will appear after it has been approved.
+                    </p>
+
+                    <p id="publicReviewMessage" role="status"></p>
+
+                    <button type="submit" id="submitPublicReview">
+                        SUBMIT REVIEW
+                    </button>
+                </form>
+            </div>
+    </section>
         <section class="shopping-info">
             <div class="section-heading">
                 <p class="eyebrow">A LITTLE GUIDE TO SHOPPING</p>
