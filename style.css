@@ -2958,3 +2958,108 @@ button {
     object-fit: cover;
     object-position: center;
 }
+
+/* ==========================================
+   ADORA JEWELS - FINAL RESPONSIVE HERO FIX
+========================================== */
+
+.hero-section {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 2012 / 782;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    padding: 0;
+    background: var(--espresso);
+}
+
+.hero-section .hero-banner-image {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+}
+
+.hero-section .hero-content {
+    position: relative;
+    z-index: 2;
+    width: 42%;
+    max-width: 390px;
+    margin-left: 9%;
+    padding: 0;
+    color: #F5EFE7;
+}
+
+.hero-section .eyebrow {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    margin-bottom: 12px;
+}
+
+.hero-section .hero-content h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(30px, 5vw, 65px);
+    font-weight: 400;
+    line-height: 1.05;
+    margin-bottom: 12px;
+}
+
+.hero-section .hero-content > p:not(.eyebrow) {
+    font-size: 15px;
+    line-height: 1.5;
+    color: #E5D9CD;
+    margin-bottom: 16px;
+}
+
+.hero-section .primary-button {
+    display: inline-block;
+    padding: 10px 16px;
+    font-size: 11px;
+}
+
+/* TABLETS AND MOBILE */
+
+@media (max-width: 768px) {
+    .hero-section {
+        min-height: 0;
+        height: auto;
+        padding: 0;
+        aspect-ratio: 2012 / 782;
+    }
+
+    .hero-section .hero-content {
+        width: 44%;
+        max-width: 44%;
+        margin-left: 5%;
+    }
+
+    .hero-section .eyebrow {
+        font-size: clamp(6px, 1.5vw, 10px);
+        letter-spacing: 0.8px;
+        margin-bottom: 5px;
+    }
+
+    .hero-section .hero-content h1 {
+        font-size: clamp(16px, 4.5vw, 30px);
+        line-height: 1.05;
+        margin-bottom: 5px;
+    }
+
+    .hero-section .hero-content > p:not(.eyebrow) {
+        font-size: clamp(8px, 2vw, 12px);
+        line-height: 1.35;
+        margin-bottom: 7px;
+    }
+
+    .hero-section .primary-button {
+        padding: 6px 10px;
+        font-size: clamp(7px, 1.8vw, 10px);
+        letter-spacing: 0.7px;
+    }
+}
