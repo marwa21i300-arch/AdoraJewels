@@ -53,6 +53,19 @@ button {
     letter-spacing: 1px;
 }
 
+.announcement-bar a {
+    display: block;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.announcement-bar a:hover,
+.announcement-bar a:focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
 /* HEADER */
 
 .main-header {
