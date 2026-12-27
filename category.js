@@ -266,10 +266,12 @@ function renderCategoryProducts() {
         const price = Number(product.price || 0);
         const mrp = Number(product.mrp ?? product.price ?? 0);
 
-        const discount = mrp > price && mrp > 0
-            ? Math.round(((mrp - price) / mrp) * 1000) / 10
+        const actualDiscount = mrp > price && mrp > 0
+            ? ((mrp - price) / mrp) * 100
             : 0;
-        const discountLabel = Number.isInteger(discount) ? String(discount) : discount.toFixed(1);
+        const discountLabel = actualDiscount > 0
+            ? String(Math.min(100, Math.ceil(actualDiscount / 10) * 10))
+            : "0";
 
         const imageHTML = product.image_url
             ? `<img src="${escapeCategoryHTML(product.image_url)}"
