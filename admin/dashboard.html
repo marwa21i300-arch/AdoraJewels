@@ -144,7 +144,16 @@
                         <input type="checkbox" id="productYearEndSale">
                         Include in Year-End Sale
                     </label>
-                    <p class="sale-admin-help">Tick this box to show a SALE label on the product and include it in the Year-End Sale collection. Enter the MRP and your chosen selling price above; the discount is calculated automatically.</p>
+                    <div class="sale-admin-discount">
+                        <label for="productSaleDiscount">Discount</label>
+                        <select id="productSaleDiscount" disabled>
+                            <option value="30">30% OFF</option>
+                            <option value="40">40% OFF</option>
+                            <option value="50">50% OFF</option>
+                            <option value="70">70% OFF</option>
+                        </select>
+                    </div>
+                    <p class="sale-admin-help">Tick the box and choose 30%, 40%, 50% or 70% OFF. The selling price will be calculated from the MRP.</p>
                 </div>
                 <div>
                     <label for="productCostPrice">Cost Price (Admin Only) (₹)</label>
