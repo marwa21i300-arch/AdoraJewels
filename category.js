@@ -117,9 +117,9 @@ function renderCategoryBanner() {
 
 function matchescategoryPageSelectedCategory(product) {
     if (isSaleCollection) {
-        const originalPrice = Number(product.mrp || 0);
-        const currentPrice = Number(product.price || 0);
-        return originalPrice > currentPrice && Number(product.stock || 0) > 0;
+        return product.is_year_end_sale === true &&
+            product.is_active !== false &&
+            Number(product.stock || 0) > 0;
     }
 
     const selected = normalizeCategory(categoryPageSelectedCategory);
@@ -175,7 +175,7 @@ async function loadCategoryProducts() {
     try {
         const { data, error } = await supabaseClient
             .from("products")
-            .select("id, name, category, subcategory, description, price, mrp, image_url, stock")
+            .select("id, name, category, subcategory, description, price, mrp, image_url, stock, is_year_end_sale, sale_discount_percent, is_active")
             .eq("is_active", true)
             .order("created_at", { ascending: false });
 
