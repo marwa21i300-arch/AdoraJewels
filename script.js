@@ -328,7 +328,7 @@ async function loadProducts() {
     try {
         const { data, error } = await supabaseClient
             .from("products")
-            .select("id, name, category, subcategory, description, price, image_url, stock")
+            .select("id, name, category, subcategory, description, price, mrp, is_year_end_sale, image_url, stock")
             .eq("is_active", true)
             .order("created_at", { ascending: false });
 
