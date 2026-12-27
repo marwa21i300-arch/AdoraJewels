@@ -1890,6 +1890,6 @@ function initHeroCarousel() {
         pointerStartX = null;
     });
 
-    showSlide(0);
+    showSlide(1);
     startAutoplay();
 }
