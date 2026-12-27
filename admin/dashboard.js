@@ -35,11 +35,33 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     const LOW_STOCK_LIMIT = 5;
     const MAX_PRODUCT_IMAGES = 5;
-    function calculateSaleDiscount(mrp, price) {
-        if (!Number.isFinite(mrp) || mrp <= 0 || !Number.isFinite(price) || price <= 0 || price >= mrp) return null;
-        const actualDiscount = ((mrp - price) / mrp) * 100;
-        return Math.min(100, Math.ceil(actualDiscount / 10) * 10);
+    const YEAR_END_SALE_DISCOUNTS = [30, 40, 50, 70];
+
+    function calculateSalePrice(mrp, discount) {
+        return Math.round(mrp * (1 - discount / 100) * 100) / 100;
     }
+
+    function updateSalePriceFromSelection() {
+        const saleToggle = $("productYearEndSale");
+        const discountInput = $("productSaleDiscount");
+        const mrpInput = $("productMRP");
+        const priceInput = $("productPrice");
+
+        if (!saleToggle || !discountInput || !mrpInput || !priceInput) return;
+
+        discountInput.disabled = !saleToggle.checked;
+        if (!saleToggle.checked) return;
+
+        const mrp = Number(mrpInput.value);
+        const discount = Number(discountInput.value);
+        if (Number.isFinite(mrp) && mrp > 0 && YEAR_END_SALE_DISCOUNTS.includes(discount)) {
+            priceInput.value = calculateSalePrice(mrp, discount).toFixed(2);
+        }
+    }
+
+    $("productYearEndSale")?.addEventListener("change", updateSalePriceFromSelection);
+    $("productSaleDiscount")?.addEventListener("change", updateSalePriceFromSelection);
+    $("productMRP")?.addEventListener("change", updateSalePriceFromSelection);
 
     const MAX_CATEGORY_IMAGE_SIZE = 5 * 1024 * 1024;
 
@@ -1393,6 +1415,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             $("productYearEndSale").checked = false;
         }
 
+        if ($("productSaleDiscount")) {
+            $("productSaleDiscount").value = "30";
+            $("productSaleDiscount").disabled = true;
+        }
+
         clearMessage(productMessage);
         updateProductSubcategoryDropdown();
     }
@@ -1436,6 +1463,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         $("productDescription").value = product.description || "";
         $("productActive").checked = product.is_active !== false;
         $("productYearEndSale").checked = product.is_year_end_sale === true;
+
+        const savedSaleDiscount = Number(product.sale_discount_percent);
+        $("productSaleDiscount").value = YEAR_END_SALE_DISCOUNTS.includes(savedSaleDiscount)
+            ? String(savedSaleDiscount)
+            : "30";
+        $("productSaleDiscount").disabled = !product.is_year_end_sale;
 
         state.existingProductImages = getProductImages(product);
         state.selectedProductImages = [];
@@ -1492,7 +1525,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const category = $("productCategory").value;
         const subcategory = $("productSubcategory").value || null;
 
-        const price = Number($("productPrice").value);
+        let price = Number($("productPrice").value);
         const costPrice = Number($("productCostPrice").value);
 
         const enteredMRP = $("productMRP").value.trim();
@@ -1500,6 +1533,22 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const stock = Number($("productStock").value);
         const description = $("productDescription").value.trim();
+        const isYearEndSale = $("productYearEndSale").checked;
+        const selectedSaleDiscount = Number($("productSaleDiscount").value);
+
+        if (isYearEndSale && YEAR_END_SALE_DISCOUNTS.includes(selectedSaleDiscount) &&
+            Number.isFinite(mrp) && mrp > 0) {
+            price = calculateSalePrice(mrp, selectedSaleDiscount);
+            $("productPrice").value = price.toFixed(2);
+        } else if (!isYearEndSale && id) {
+            const existingProduct = state.products.find(
+                (product) => String(product.id) === String(id)
+            );
+            if (existingProduct?.is_year_end_sale === true && Number.isFinite(mrp) && mrp > 0) {
+                price = mrp;
+                $("productPrice").value = price.toFixed(2);
+            }
+        }
 
         if (!name || !category) {
             showMessage(
@@ -1579,9 +1628,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 image_urls: imageURLs,
                 color_variants: variants,
                 is_active: $("productActive").checked,
-                is_year_end_sale: $("productYearEndSale").checked,
-                sale_discount_percent: $("productYearEndSale").checked
-                    ? calculateSaleDiscount(mrp, price)
+                is_year_end_sale: isYearEndSale,
+                sale_discount_percent: isYearEndSale
+                    ? selectedSaleDiscount
                     : null
             };
 
@@ -1589,11 +1638,11 @@ document.addEventListener("DOMContentLoaded", async () => {
                 if (!Number.isFinite(mrp) || mrp <= 0) {
                     throw new Error("Enter a valid MRP before adding this product to the sale.");
                 }
-                if (price >= mrp) {
-                    throw new Error("The selling price must be lower than the MRP for a sale product.");
+                if (!YEAR_END_SALE_DISCOUNTS.includes(selectedSaleDiscount)) {
+                    throw new Error("Choose a valid Year-End Sale discount.");
                 }
                 if (price <= 0) {
-                    throw new Error("The sale price must be greater than zero.");
+                    throw new Error("The discounted selling price must be greater than zero.");
                 }
             }
 
