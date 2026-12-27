@@ -1374,3 +1374,32 @@ img {
         padding: 30px 22px;
     }
 }
+
+/* YEAR-END SALE PRODUCT CONTROLS */
+.year-end-sale-admin-controls {
+    margin: 18px 0;
+    padding: 16px;
+    border: 1px solid var(--gold);
+    border-radius: 10px;
+    background: var(--cream);
+}
+.sale-admin-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--espresso);
+    font-weight: 700;
+}
+.sale-admin-toggle input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--gold-dark);
+}
+.year-end-sale-admin-controls > div {
+    margin-top: 14px;
+}
+.sale-admin-help {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+}
