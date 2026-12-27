@@ -1789,4 +1789,107 @@ document.addEventListener("DOMContentLoaded", () => {
     loadProducts();
     loadCustomerReviews();
     loadStoreContactNumber();
+    initHeroCarousel();
+});
+
+// ==========================================
+// HERO BANNER CAROUSEL
+// ==========================================
+
+function initHeroCarousel() {
+    const carousel = document.querySelector(".hero-carousel");
+    if (!carousel) return;
+
+    const slides = Array.from(carousel.querySelectorAll(".hero-slide"));
+    const dots = Array.from(carousel.querySelectorAll(".hero-carousel-dot"));
+    const previousButton = carousel.querySelector(".hero-carousel-prev");
+    const nextButton = carousel.querySelector(".hero-carousel-next");
+
+    if (slides.length < 2) return;
+
+    let activeIndex = 0;
+    let autoplayId = null;
+    let pointerStartX = null;
+
+    const showSlide = (index) => {
+        activeIndex = (index + slides.length) % slides.length;
+
+        slides.forEach((slide, slideIndex) => {
+            const isActive = slideIndex === activeIndex;
+            slide.classList.toggle("is-active", isActive);
+            slide.setAttribute("aria-hidden", String(!isActive));
+
+            if (slide.matches("a")) {
+                slide.tabIndex = isActive ? 0 : -1;
+            }
+        });
+
+        dots.forEach((dot, dotIndex) => {
+            const isActive = dotIndex === activeIndex;
+            dot.classList.toggle("is-active", isActive);
+            dot.setAttribute("aria-pressed", String(isActive));
+        });
+    };
+
+    const stopAutoplay = () => {
+        if (autoplayId) {
+            window.clearInterval(autoplayId);
+            autoplayId = null;
+        }
+    };
+
+    const startAutoplay = () => {
+        stopAutoplay();
+
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            return;
+        }
+
+        autoplayId = window.setInterval(() => {
+            showSlide(activeIndex + 1);
+        }, 5000);
+    };
+
+    const goTo = (index) => {
+        showSlide(index);
+        startAutoplay();
+    };
+
+    previousButton?.addEventListener("click", () => goTo(activeIndex - 1));
+    nextButton?.addEventListener("click", () => goTo(activeIndex + 1));
+
+    dots.forEach(dot => {
+        dot.addEventListener("click", () => {
+            goTo(Number(dot.dataset.goTo));
+        });
+    });
+
+    carousel.addEventListener("mouseenter", stopAutoplay);
+    carousel.addEventListener("mouseleave", startAutoplay);
+    carousel.addEventListener("focusin", stopAutoplay);
+    carousel.addEventListener("focusout", event => {
+        if (!carousel.contains(event.relatedTarget)) startAutoplay();
+    });
+
+    carousel.addEventListener("pointerdown", event => {
+        if (event.pointerType === "mouse") return;
+        pointerStartX = event.clientX;
+    });
+
+    carousel.addEventListener("pointerup", event => {
+        if (pointerStartX === null) return;
+
+        const distance = event.clientX - pointerStartX;
+        pointerStartX = null;
+
+        if (Math.abs(distance) < 45) return;
+        goTo(activeIndex + (distance < 0 ? 1 : -1));
+    });
+
+    carousel.addEventListener("pointercancel", () => {
+        pointerStartX = null;
+    });
+
+    showSlide(0);
+    startAutoplay();
 });
