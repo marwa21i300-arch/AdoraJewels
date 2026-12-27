@@ -794,8 +794,9 @@ function renderProducts(category = selectedCategory) {
         const mrp = Number(product.mrp ?? product.price ?? 0);
 
         const discount = mrp > price && mrp > 0
-            ? Math.round(((mrp - price) / mrp) * 100)
+            ? Math.round(((mrp - price) / mrp) * 1000) / 10
             : 0;
+        const discountLabel = Number.isInteger(discount) ? String(discount) : discount.toFixed(1);
 
         let priceHTML = `
             <span class="product-price">
@@ -815,7 +816,7 @@ function renderProducts(category = selectedCategory) {
                     </del>
 
                     <span class="product-discount">
-                        ${discount}% OFF
+                        ${discountLabel}% OFF
                     </span>
                 </div>
             `;
@@ -879,6 +880,7 @@ function renderProducts(category = selectedCategory) {
         card.innerHTML = `
             <div class="product-image-placeholder">
                 ${imageHTML}
+                ${product.is_year_end_sale === true ? '<span class="sale-product-badge">SALE</span>' : ""}
 
                 <button
                     type="button"
