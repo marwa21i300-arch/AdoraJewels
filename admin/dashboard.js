@@ -1336,7 +1336,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                         <p>
                             Year-End Sale:
                             ${product.is_year_end_sale
-                                ? `${Number(product.sale_discount_percent).toFixed(1).replace(/\\.0$/, "")}% OFF · ${formatCurrency(product.price)}`
+                                ? `${Number(product.sale_discount_percent).toFixed(1).replace(/\.0$/, "")}% OFF · ${formatCurrency(product.price)}`
                                 : "Not included"}
                         </p>
 
