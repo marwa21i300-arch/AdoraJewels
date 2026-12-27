@@ -3069,3 +3069,277 @@ button {
     line-height: 1.8;
     overflow-wrap: anywhere;
 }
+
+/* ==========================================
+   HOMEPAGE HERO BANNER CAROUSEL
+   ========================================== */
+
+.hero-carousel {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    isolation: isolate;
+    background: var(--espresso);
+    touch-action: pan-y;
+}
+
+.hero-carousel-track {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.hero-carousel .hero-slide {
+    grid-area: 1 / 1;
+    width: 100%;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .55s ease, visibility .55s ease;
+}
+
+.hero-carousel .hero-slide.is-active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    z-index: 1;
+}
+
+.hero-carousel .hero-slide[aria-hidden="true"] {
+    pointer-events: none;
+}
+
+.hero-carousel-arrow {
+    position: absolute;
+    z-index: 4;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 42px;
+    height: 42px;
+    border: 1px solid rgba(245,239,231,.55);
+    border-radius: 50%;
+    background: rgba(23,21,20,.42);
+    color: var(--ivory);
+    font-size: 30px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    opacity: .78;
+    transition: background .2s ease, opacity .2s ease;
+}
+
+.hero-carousel-arrow:hover,
+.hero-carousel-arrow:focus-visible {
+    background: rgba(23,21,20,.78);
+    opacity: 1;
+}
+
+.hero-carousel-prev { left: 18px; }
+.hero-carousel-next { right: 18px; }
+
+.hero-carousel-dots {
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    bottom: 15px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.hero-carousel-dot {
+    width: 9px;
+    height: 9px;
+    padding: 0;
+    border: 1px solid var(--ivory);
+    border-radius: 50%;
+    background: rgba(245,239,231,.45);
+    transition: width .2s ease, background .2s ease;
+}
+
+.hero-carousel-dot.is-active {
+    width: 23px;
+    border-radius: 10px;
+    background: var(--gold);
+    border-color: var(--gold);
+}
+
+/* Year-End Sale slide */
+.hero-carousel .year-end-sale-slide {
+    aspect-ratio: 2012 / 782;
+    min-height: 300px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(4px, 1vw, 13px);
+    padding: 38px 70px 52px;
+    text-align: center;
+    text-decoration: none;
+    color: var(--ivory);
+    background:
+        radial-gradient(ellipse at 50% 48%, rgba(198,164,106,.19), transparent 42%),
+        radial-gradient(circle at 15% 20%, rgba(198,164,106,.17) 0 1px, transparent 2px),
+        radial-gradient(circle at 85% 70%, rgba(198,164,106,.2) 0 1px, transparent 2px),
+        linear-gradient(125deg, #171514 0%, #30221D 48%, #171514 100%);
+    border: 1px solid rgba(198,164,106,.55);
+}
+
+.year-end-sale-slide::before,
+.year-end-sale-slide::after {
+    content: "";
+    position: absolute;
+    width: 28%;
+    height: 72%;
+    top: 14%;
+    border-top: 1px solid rgba(198,164,106,.65);
+    border-bottom: 1px solid rgba(198,164,106,.65);
+    pointer-events: none;
+}
+
+.year-end-sale-slide::before {
+    left: 2.5%;
+    border-left: 1px solid rgba(198,164,106,.65);
+    transform: skewY(-8deg);
+}
+
+.year-end-sale-slide::after {
+    right: 2.5%;
+    border-right: 1px solid rgba(198,164,106,.65);
+    transform: skewY(8deg);
+}
+
+.sale-decor,
+.sale-eyebrow,
+.sale-heading,
+.sale-up-to,
+.sale-discount,
+.sale-description,
+.sale-cta {
+    position: relative;
+    z-index: 1;
+}
+
+.sale-decor {
+    color: var(--gold);
+    letter-spacing: .8em;
+    font-size: clamp(14px, 2vw, 25px);
+}
+
+.sale-eyebrow {
+    color: var(--gold);
+    font-size: clamp(9px, 1vw, 13px);
+    letter-spacing: .28em;
+    font-weight: 600;
+}
+
+.sale-heading {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(25px, 5vw, 68px);
+    line-height: 1.05;
+    letter-spacing: .08em;
+    color: var(--ivory);
+}
+
+.sale-up-to {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    color: var(--gold);
+    font-size: clamp(13px, 1.7vw, 23px);
+    letter-spacing: .15em;
+}
+
+.sale-discount {
+    font-family: 'Playfair Display', serif;
+    font-weight: 600;
+    font-size: clamp(58px, 11vw, 150px);
+    line-height: .82;
+    letter-spacing: -.055em;
+    color: var(--gold);
+    text-shadow: 0 5px 30px rgba(198,164,106,.18);
+}
+
+.sale-discount small {
+    font-family: 'DM Sans', sans-serif;
+    font-size: .36em;
+    letter-spacing: .08em;
+}
+
+.sale-description {
+    color: #E8D8C8;
+    font-size: clamp(10px, 1.35vw, 17px);
+    letter-spacing: .08em;
+}
+
+.sale-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 7px;
+    padding: 10px 27px;
+    border-radius: 2px;
+    background: var(--gold);
+    color: var(--black);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .16em;
+    transition: background .2s ease, transform .2s ease;
+}
+
+.year-end-sale-slide:hover .sale-cta {
+    background: #D7BC8D;
+    transform: translateY(-2px);
+}
+
+@media (max-width: 768px) {
+    .hero-carousel .hero-section {
+        aspect-ratio: 2012 / 782;
+    }
+
+    .hero-carousel .hero-content {
+        width: 45%;
+        max-width: 45%;
+        margin-left: 5%;
+    }
+
+    .hero-carousel .hero-content h1 {
+        font-size: clamp(20px, 5vw, 32px);
+    }
+
+    .hero-carousel .hero-content > p:not(.eyebrow) {
+        font-size: 11px;
+        line-height: 1.5;
+    }
+
+    .hero-carousel-arrow {
+        width: 32px;
+        height: 32px;
+        font-size: 23px;
+    }
+
+    .hero-carousel-prev { left: 8px; }
+    .hero-carousel-next { right: 8px; }
+
+    .hero-carousel-dots { bottom: 8px; }
+
+    .hero-carousel .year-end-sale-slide {
+        min-height: 0;
+        padding: 22px 43px 30px;
+        gap: 5px;
+    }
+
+    .sale-heading { font-size: clamp(21px, 6vw, 42px); }
+    .sale-discount { font-size: clamp(54px, 15vw, 94px); }
+    .sale-description { font-size: clamp(9px, 2.1vw, 13px); }
+    .sale-cta { padding: 7px 17px; font-size: 9px; }
+    .sale-decor { font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-carousel .hero-slide,
+    .sale-cta {
+        transition: none;
+    }
+}
