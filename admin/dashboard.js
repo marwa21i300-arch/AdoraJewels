@@ -1432,7 +1432,19 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         updateProductSubcategoryDropdown(product.subcategory || "");
 
-        $("productMRP").value = product.mrp ?? "";
+        const savedSaleDiscount = Number(product.sale_discount_percent);
+        const recoveredMRP = product.is_year_end_sale === true &&
+            savedSaleDiscount > 0 &&
+            savedSaleDiscount < 100
+                ? Number(product.price) / (1 - savedSaleDiscount / 100)
+                : null;
+
+        // If an older sale product has no stored MRP, recover its original
+        // MRP from its current sale price to avoid applying the discount twice.
+        $("productMRP").value = product.mrp ??
+            (Number.isFinite(recoveredMRP) && recoveredMRP > 0
+                ? (Math.round(recoveredMRP * 100) / 100).toFixed(2)
+                : "");
         $("productPrice").value = product.price ?? "";
 
         $("productCostPrice").value =
