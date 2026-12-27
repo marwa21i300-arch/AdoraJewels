@@ -1605,6 +1605,15 @@ document.addEventListener("DOMContentLoaded", async () => {
                 if (productData.price <= 0) {
                     throw new Error("The discounted selling price must be greater than zero.");
                 }
+            } else if (id) {
+                const existingProduct = state.products.find(
+                    (product) => String(product.id) === String(id)
+                );
+
+                // Restore the regular MRP when removing a product from this sale.
+                if (existingProduct?.is_year_end_sale === true) {
+                    productData.price = mrp;
+                }
             }
 
             let savedProductId = id;
