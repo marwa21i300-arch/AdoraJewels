@@ -36,8 +36,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const LOW_STOCK_LIMIT = 5;
     const MAX_PRODUCT_IMAGES = 5;
     function calculateSaleDiscount(mrp, price) {
-        if (!Number.isFinite(mrp) || mrp <= 0 || !Number.isFinite(price) || price >= mrp) return null;
-        return Math.round(((mrp - price) / mrp) * 1000) / 10;
+        if (!Number.isFinite(mrp) || mrp <= 0 || !Number.isFinite(price) || price <= 0 || price >= mrp) return null;
+        const actualDiscount = ((mrp - price) / mrp) * 100;
+        return Math.min(100, Math.ceil(actualDiscount / 10) * 10);
     }
 
     const MAX_CATEGORY_IMAGE_SIZE = 5 * 1024 * 1024;
