@@ -13,7 +13,9 @@
 <body>
 
     <div class="announcement-bar">
-        Little things, lovely moments ✨
+        <a href="category.html?sale=1" aria-label="Shop the Year-End Sale, up to 70 percent off">
+            YEAR-END SALE &nbsp; | &nbsp; UP TO 70% OFF &nbsp; | &nbsp; SHOP NOW →
+        </a>
     </div>
 
     <header class="main-header">
@@ -82,7 +84,7 @@
         
         <section class="hero-carousel" id="home" aria-label="Featured banners">
             <div class="hero-carousel-track">
-                <article class="hero-section hero-slide is-active" data-slide="0" aria-hidden="false">
+                <article class="hero-section hero-slide" data-slide="0" aria-hidden="true">
                     <img
                         src="./images/heroimage3.jpg"
                         alt="Adora Jewels jewellery collection"
@@ -98,9 +100,9 @@
                     </div>
                 </article>
 
-                <a class="hero-section hero-slide year-end-sale-slide" data-slide="1"
+                <a class="hero-section hero-slide year-end-sale-slide is-active" data-slide="1"
                    href="category.html?sale=1" aria-label="Shop the Adora Jewels Year-End Sale, up to 70 percent off"
-                   aria-hidden="true" tabindex="-1">
+                   aria-hidden="false" tabindex="0">
                     <span class="sale-decor sale-decor-top" aria-hidden="true">✦　✧　✦</span>
                     <span class="sale-eyebrow">ADORA JEWELS PRESENTS</span>
                     <span class="sale-heading">YEAR-END SALE</span>
@@ -117,10 +119,10 @@
             <button class="hero-carousel-arrow hero-carousel-next" type="button"
                     aria-label="Next banner">›</button>
             <div class="hero-carousel-dots" role="group" aria-label="Choose banner">
-                <button type="button" class="hero-carousel-dot is-active" data-go-to="0"
-                        aria-label="Show first banner" aria-pressed="true"></button>
-                <button type="button" class="hero-carousel-dot" data-go-to="1"
-                        aria-label="Show Year-End Sale banner" aria-pressed="false"></button>
+                <button type="button" class="hero-carousel-dot" data-go-to="0"
+                        aria-label="Show original banner" aria-pressed="false"></button>
+                <button type="button" class="hero-carousel-dot is-active" data-go-to="1"
+                        aria-label="Show Year-End Sale banner" aria-pressed="true"></button>
             </div>
         </section>
 
