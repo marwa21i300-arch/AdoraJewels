@@ -9,6 +9,7 @@ let categoryProducts = [];
 
 const params = new URLSearchParams(window.location.search);
 const categoryPageSelectedCategory = params.get("category") || "";
+const isSaleCollection = params.get("sale") === "1";
 
 const categoryTitle = document.getElementById("categoryTitle");
 const categoryBreadcrumb = document.getElementById("categoryBreadcrumb");
@@ -115,6 +116,12 @@ function renderCategoryBanner() {
 // ==========================================
 
 function matchescategoryPageSelectedCategory(product) {
+    if (isSaleCollection) {
+        const originalPrice = Number(product.mrp || 0);
+        const currentPrice = Number(product.price || 0);
+        return originalPrice > currentPrice && Number(product.stock || 0) > 0;
+    }
+
     const selected = normalizeCategory(categoryPageSelectedCategory);
 
     // Show every active product when "All" is selected
@@ -133,7 +140,7 @@ function matchescategoryPageSelectedCategory(product) {
 // ==========================================
 
 async function loadCategoryProducts() {
-    if (!categoryPageSelectedCategory) {
+    if (!categoryPageSelectedCategory && !isSaleCollection) {
         categoryTitle.textContent = "Collection";
         categoryProductCount.textContent = "0 products";
         categoryProductGrid.innerHTML = "";
@@ -143,20 +150,23 @@ async function loadCategoryProducts() {
     }
 
     const isAllProducts =
-    normalizeCategory(categoryPageSelectedCategory) === "all";
+        normalizeCategory(categoryPageSelectedCategory) === "all";
 
-    categoryTitle.textContent = isAllProducts
-        ? "All Products"
-        : categoryPageSelectedCategory;
+    categoryTitle.textContent = isSaleCollection
+        ? "Year-End Sale"
+        : (isAllProducts ? "All Products" : categoryPageSelectedCategory);
 
-    categoryBreadcrumb.textContent = isAllProducts
-        ? "All Products"
-        : categoryPageSelectedCategory;
+    categoryBreadcrumb.textContent = isSaleCollection
+        ? "Year-End Sale"
+        : (isAllProducts ? "All Products" : categoryPageSelectedCategory);
 
-    categoryDescription.textContent = isAllProducts
-        ? "Explore all the lovely finds at Adora Jewels."
-        : `Explore our ${categoryPageSelectedCategory} collection.`;
-        document.title = `${categoryPageSelectedCategory} | Adora Jewels`;
+    categoryDescription.textContent = isSaleCollection
+        ? "Enjoy special prices on selected jewellery and hair accessories."
+        : (isAllProducts
+            ? "Explore all the lovely finds at Adora Jewels."
+            : `Explore our ${categoryPageSelectedCategory} collection.`);
+
+    document.title = `${isSaleCollection ? "Year-End Sale" : categoryPageSelectedCategory} | Adora Jewels`;
 
     renderCategoryBanner();
 
