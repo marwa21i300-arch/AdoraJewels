@@ -1892,4 +1892,4 @@ function initHeroCarousel() {
 
     showSlide(0);
     startAutoplay();
-});
+}
