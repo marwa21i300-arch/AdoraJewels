@@ -320,8 +320,11 @@ function displayProduct(product) {
     const price = Number(product.price || 0);
     const mrp = Number(product.mrp ?? product.price ?? 0);
 
-    const discount = mrp > price && mrp > 0
-        ? Math.round(((mrp - price) / mrp) * 100)
+    const actualDiscount = mrp > price && mrp > 0
+        ? ((mrp - price) / mrp) * 100
+        : 0;
+    const discount = actualDiscount > 0
+        ? Math.min(100, Math.ceil(actualDiscount / 10) * 10)
         : 0;
 
     currentProductImages = getProductImages(product);
