@@ -323,9 +323,10 @@ function displayProduct(product) {
     const actualDiscount = mrp > price && mrp > 0
         ? ((mrp - price) / mrp) * 100
         : 0;
-    const discount = actualDiscount > 0
-        ? Math.min(100, Math.ceil(actualDiscount / 10) * 10)
-        : 0;
+    const discount = product.is_year_end_sale === true &&
+        Number(product.sale_discount_percent) > 0
+            ? Number(product.sale_discount_percent)
+            : (actualDiscount > 0 ? Math.round(actualDiscount) : 0);
 
     currentProductImages = getProductImages(product);
     currentColorVariants = normalizeColorVariants(product);
